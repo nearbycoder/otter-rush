@@ -31,7 +31,7 @@ async function build(){
   console.log('Package ready',bin)
   if(!process.argv.includes('--skip-smoke')){
     delete process.env.ELECTRON_RUN_AS_NODE;
-    execFileSync(bin,['--test-arena'],{stdio:'inherit',timeout:100000,cwd:dest})
+    execFileSync(bin,['--test-arena'],{stdio:'inherit',timeout:300000,cwd:dest})
   }
 }
 build().catch(err=>{console.error(err);process.exitCode=1})

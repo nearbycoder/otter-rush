@@ -29,7 +29,7 @@ button[aria-pressed=true]{background:var(--mint);color:var(--deep);text-shadow:n
 #loading:before{content:"";display:block;height:100%;width:65%;background:var(--mint);animation:load 1.2s ease-in-out infinite alternate}
 @keyframes load{from{transform:translateX(-40%)}to{transform:translateX(100%)}}
 #home,#quit{color:#d1e9ff}
-#tools{display:flex;position:absolute;top:var(--top);right:var(--side);gap:6px;font-size:14px}
+#tools{display:flex;position:absolute;top:var(--top);right:var(--side);gap:6px;font-size:14px;max-width:calc(100% - 2*var(--side));flex-wrap:wrap;justify-content:flex-end}
 .tool{background:#031a43dd;box-shadow:0 2px 0 #021434;border:1px solid #9edaff99;min-height:39px;min-width:39px;pointer-events:auto}
 #full,#repeat{padding:6px;font-size:21px}
 dialog{width:min(94%,600px);max-height:88%;overflow:auto;touch-action:pan-y;border:2px solid var(--mint);border-radius:28px;background:linear-gradient(#0d3467,#031334);color:white;padding:24px;font-size:clamp(14px,2vw,17px)}
@@ -100,3 +100,9 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
 
 @media(min-aspect-ratio:3/2){.wide #score{left:calc(var(--side) + max(80px,6em));transform:none;font-size:.94em}}
 @media(max-width:740px) and (orientation:portrait){.touch #banner{bottom:calc(var(--base) + var(--btn,16vw)*2.6)}}
+
+@media(max-width:465px){#tools{gap:3px}#tools button{padding:5px 7px;min-width:32px;font-size:12px}#tools #repeat{font-size:20px}#tools #music{max-width:92px;overflow:hidden}}
+@media(max-width:360px){#tools{right:6px;max-width:calc(100% - 12px)}#tools button{padding-inline:4px}}
+
+@media(min-width:2100px) and (min-height:1150px){#card,#tools,dialog{zoom:1.5}#hud{--unit:min(1.65vw,3.1vh)}}
+@media(min-width:3100px) and (min-height:1800px){#card,#tools,dialog{zoom:2.25}}

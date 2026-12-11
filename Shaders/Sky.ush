@@ -4,6 +4,11 @@ float3 dusk=lerp(float3(.104,.19,.40),float3(.68,.156,.093),pow(saturate(dot(d,n
 float3 sky=lerp(dusk,float3(.009,.026,.128),smoothstep(-.09,.41,d.z));
 sky=lerp(sky,float3(.002,.008,.038),smoothstep(.4,1,d.z));
 float2 uv=d.xy/(.84+d.z*.74)*245.;
+// Broad glow over each bank of lamps. No geometry or full-screen bloom pass.
+float azimuth=atan2(d.y,d.x);
+float beam=abs(frac(azimuth*2.54648)-.5);
+float haze=exp2(-abs(d.z-.314)*12.)*(1.-smoothstep(.23,.5,beam));
+sky+=float3(.059,.115,.168)*haze;
 float s=frac(3531.81*sin(dot(floor(uv),float2(13.37,7.19))));
 float star=smoothstep(.98,1,s)*(1-smoothstep(.018,.26,length(frac(uv)-.5)));
 return sky+float3(.61,.87,1.4)*star*smoothstep(.13,.43,d.z);

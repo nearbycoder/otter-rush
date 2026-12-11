@@ -7,6 +7,9 @@ root=Saved/Desktop/debian
 mkdir -p "$root/DEBIAN" "$root/opt" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/512x512/apps" Saved/Archives
 cp -a 'Saved/Desktop/out/Otter Rush-linux-x64' "$root/opt/otter-rush"
 cp Desktop/app.png "$root/usr/share/icons/hicolor/512x512/apps/otter-rush.png"
+# Electron's extracted tree can be owner-only. Root owns the installed tree.
+chmod -R u+rwX,go+rX,go-w "$root"
+chmod 0755 "$root/opt/otter-rush/Otter Rush" "$root/opt/otter-rush/chrome_crashpad_handler"
 chmod 4755 "$root/opt/otter-rush/chrome-sandbox"
 cat > "$root/DEBIAN/control" <<EOF
 Package: otter-rush
@@ -28,4 +31,4 @@ Terminal=false
 Type=Application
 Categories=Game;SportsGame;
 EOF
-dpkg-deb --root-owner-group -Zxz -z3 --build "$root" Saved/Archives/Otter-Rush-Linux-x64.deb
+dpkg-deb --root-owner-group -Zgzip -z5 --build "$root" Saved/Archives/Otter-Rush-Linux-x64.deb

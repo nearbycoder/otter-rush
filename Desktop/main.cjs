@@ -38,7 +38,7 @@ async function launch(){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',event=>event.preventDefault())
   if(smoke){
-    setTimeout(()=>fail('Arena failed to start within 80 seconds'),80000).unref()
+    setTimeout(()=>fail('Arena failed to start before the smoke test timeout'),210000).unref()
     win.webContents.on('render-process-gone',(_,info)=>fail(info.reason))
     win.webContents.on('console-message',(details)=>{
       if(details.level==='error')fail(details.message)

@@ -91,6 +91,12 @@ $('music').onclick=()=>{next();sound.start()}
 $('sound').onclick=()=>sound.mute()
 $('repeat').onclick=toggleRepeat
 $('quit').onclick=()=>window.close()
+let pixelMode=0
+$('pixels').onclick=()=>{
+  pixelMode=(pixelMode+1)%4
+  $('pixels').textContent=['Auto','1080p','1440p','4K'][pixelMode]
+  model?.resolution(pixelMode)
+}
 full.onclick=toggleFull
 full.hidden=!document.fullscreenEnabled
 document.addEventListener('visibilitychange',()=>{
@@ -289,6 +295,7 @@ async function boot(){
   pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
   ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm').then(loadMatch)])
+  model.resolution(pixelMode)
   change('menu')
   frame(performance.now())
 }

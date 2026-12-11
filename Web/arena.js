@@ -8,7 +8,7 @@ const rise=(a,b,t)=>a+(b-a)*t
 // Bake twelve views of the real Blender fans once. One instanced draw animates
 // all 3,008 fans without updating the static tiers, railings or roof.
 function stands(renderer,models,world,uniforms){
-  const atlas=new T.WebGLRenderTarget(512,384,{minFilter:T.LinearFilter})
+  const atlas=new T.WebGLRenderTarget(512,384,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
   const stage=new T.Scene(),cam=new T.OrthographicCamera(-48,48,48,-48,1,500)
   cam.up.set(0,0,1);cam.position.set(210,0,71);cam.lookAt(0,0,36)
   const mat=new T.ShaderMaterial({
@@ -52,15 +52,19 @@ function stands(renderer,models,world,uniforms){
         float angle=variant.y, beat=sin(Seconds*5.+place.x*.006+place.y*.009);
         float wave=pow(.5+.5*cos(angle*4.-Seconds*2.2),9.);
         vec3 p=place;
-        p.z+=wave*48.+(beat+1.)*(6.+cheer*34.);
+        float seed=fract(sin(dot(floor(place.xy),vec2(.168,.45)))*182.56);
+        p.z+=wave*28.+(beat+1.)*(3.+cheer*29.)-15.;
+        p.xy+=vec2(cos(angle),sin(angle))*(seed-.5)*14.;
         vec4 view=modelViewMatrix*vec4(p,1.);
-        view.xy+=position.xy*vec2(198.,214.)*variant.z;
+        view.x+=sin(angle*24.+Seconds*2.5+seed*1.3)*(3.2+cheer*6.)+position.y*(seed-.5)*18.;
+        view.xy+=position.xy*vec2(188.,207.)*variant.z;
         gl_Position=projectionMatrix*view;
         v=(uv+vec2(mod(variant.x,4.),floor(variant.x/4.)))/vec2(4.,3.);
-        light=.78+.28*wave+.21*cheer;
+        float distanceFog=smoothstep(2300.,8500.,-view.z);
+        light=(.72+.28*wave+.21*cheer+.23*seed-.18*distanceFog)*smoothstep(-.56,.06,position.y);
       }`,
     fragmentShader:`varying vec2 v; varying float light; uniform sampler2D atlas;
-      void main(){vec4 c=texture2D(atlas,v);if(c.a<.4)discard;gl_FragColor=vec4(c.rgb*light+vec3(.01,.05,.13),1.);}`
+      void main(){vec4 c=texture2D(atlas,v);if(c.a<.45)discard;gl_FragColor=vec4(c.rgb*light+vec3(.025,.057,.116),1.);}`
   }))
   fans.frustumCulled=false
   world.add(fans)
@@ -148,12 +152,23 @@ export async function arena(canvas,bytes) {
     feet.forEach((f,j)=>f.position.set(-76,j?27:-27,0))
     return {body,head,tail,feet,arms,yaw:0,phase:i,lean:0,rot:new T.Quaternion()}
   })
-  let frames=0,quality=1,mean=0,trail=0,time=0
+  let frames=0,quality=1,mean=0,trail=0,time=0,mode=0
+  const limits=[3840*2160,1920*1080,2560*1440,3840*2160]
+  function resolution(value){
+    mode=value
+    quality=1;frames=mean=0
+    size()
+  }
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     camera.aspect=w/Math.max(1,h)
-    const ratio=Math.min(devicePixelRatio,Math.sqrt(2950000/(w*h)))*quality
-    renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false)
+    const ratio=Math.min(devicePixelRatio,Math.sqrt(limits[mode]/(w*h)))*quality
+    const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
+    if(canvas.width===width&&canvas.height===height)return
+    renderer.setSize(width,height,false)
+    // Setting either drawing-buffer dimension clears the canvas. Repaint even
+    // when paused or when a frame-limited menu will skip the next animation tick.
+    if(time>0){camera.updateProjectionMatrix();renderer.render(scene,camera)}
   }
   size()
   new ResizeObserver(size).observe(canvas)
@@ -252,12 +267,12 @@ export async function arena(canvas,bytes) {
     glass.visible=roof.visible=!map
     renderer.render(scene,camera)
     // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
-    if(dt>0 && !snap && !menu){
+    if(dt>0 && !snap && !menu && mode===0){
       mean+=dt;frames++
       if(frames===50){
         const last=quality
-        if(mean>1.28)quality=Math.max(.55,quality-.15)
-        else if(mean<.90)quality=Math.min(1,quality+.05)
+        if(mean>1.28)quality=Math.max(.5,quality-.125)
+        else if(mean<.89)quality=Math.min(1,quality+.0625)
         if(last!==quality)size()
         frames=mean=0
       }
@@ -268,5 +283,5 @@ export async function arena(canvas,bytes) {
     return {x:(pt.x+1)*.5*canvas.clientWidth,y:(1-pt.y)*.5*canvas.clientHeight,behind:pt.z>1,
       radius:canvas.clientHeight*71.5/Math.tan(camera.fov*rad*.5)/vector(x,-y,z).distanceTo(camera.position)}
   }
-  return {draw,event,project}
+  return {draw,event,project,resolution}
 }

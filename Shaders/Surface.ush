@@ -3,6 +3,7 @@ float3 c=pow(max(Dye.rgb,.001),2.2);
 float3 n=normalize(Norm), v=normalize(Eye);
 float3 r=reflect(-v,n);
 float f=Coords.x;
+float res=length(fwidth(Pt));
 float t=Seconds;
 float3 key=normalize(float3(-.62,-.36,.81));
 float3 back=normalize(float3(.52,.45,.67));
@@ -33,7 +34,14 @@ lit+=fres*(lerp(ice,heat,smoothstep(-.14,.82,n.y))*(.26+.54*up)+c*.07);
 lit+=float3(.009,.082,.095)*pow(1-up,2.8);
 if(f>1.5 && f<2.5) lit=c*3.4+.008;
 if(f>2.5 && f<3.5) lit=c*(.21+.24*up)+ice*fres*.015;
-if(f>3.5 && f<4.5) lit=c*.37+float3(.006,.01,.036);
+if(f>3.5 && f<4.5)
+{
+    // Stadium silhouette with a dusk rim on distant cloud banks.
+    float sunset=saturate(dot(n,normalize(float3(.81,.39,.41))));
+    float clouds=smoothstep(10200.,12700.,length(Pt.xy));
+    float3 duskLight=lerp(float3(.029,.054,.143),float3(.148,.091,.196),sunset);
+    lit=lerp(c*.37+float3(.006,.01,.036),duskLight+float3(.069,.042,.038)*fres,clouds);
+}
 if(f>4.5 && f<5.5) lit=lerp(float3(.015,.28,.55),float3(1.35,2.26,2.47),up)+spec*.4;
 if(f>5.5 && f<6.5)
 {
@@ -47,7 +55,10 @@ if(f>6.5 && f<7.5) lit=reflection*(.72+c)+spec*.38+fres*.24+c*.27;
 if(f>7.5 && f<8.5)
 {
     float fur=frac(sin(dot(floor(Pt*1.6),float3(23.381,47.61,11.72)))*2835.35);
-    lit=lit*(.962+fur*.076)+reflection*.055+pow(saturate(dot(n,key)),26)*.057;
+    float furGain=1-smoothstep(.21,1.85,res);
+    float rim=pow(1-saturate(dot(n,v)),4.);
+    lit=lit*(1.+(fur-.5)*.065*furGain)+reflection*.046+pow(saturate(dot(n,key)),26)*.057;
+    lit+=float3(.34,.144,.054)*rim*smoothstep(.1,.9,up);
 }
 if(f>8.5 && f<9.5) lit=c*(.15+4.2*pow(saturate(sin(Pt.y*.24+Pt.x*.17+t*5.3)),6));
 if(f>9.5 && f<10.5) lit=c*11;
@@ -58,5 +69,7 @@ float dist=length(Cam-Pt);
 float seats=smoothstep(3540,3910,length(Pt.xy))*(1.-smoothstep(5680,6130,length(Pt.xy)));
 float fog=.25*seats*smoothstep(1670,5190,dist)+.17*smoothstep(3690,9670,dist);
 float3 shaded=lerp(lit,float3(.021,.046,.12),fog);
+float glint=smoothstep(9.5,10.,f)*(1.-smoothstep(10.,10.5,f));
+shaded+=glint*float3(.58,.79,1.);
 float underwater=(1-smoothstep(-28.,0.,Cam.z))*smoothstep(520.,1940.,dist)*(1-.91*smoothstep(-40.,45.,Pt.z));
 return lerp(shaded,float3(.005,.167,.247),underwater);

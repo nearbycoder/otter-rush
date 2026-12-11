@@ -1,6 +1,10 @@
 // Directional wave interference. The same analytic swells displace the Blender surface.
 float2 p=Pt.xy;
 float t=Seconds,l=length(p);
+// Stop subpixel ripples from sparkling at grazing angles and in the high camera.
+float footprint=clamp(length(fwidth(p)),.1,70.);
+float fineGain=1-smoothstep(1.8,11.,footprint);
+float midGain=1-smoothstep(7.,32.,footprint);
 float2 q=p*.009;
 float2 warp=float2(sin(q.y*1.94+t*1.55+cos(q.x*.87-t)),cos(q.x*1.4-t*1.08+sin(q.y*1.61+t)));
 float2 u=q+warp*.29;
@@ -9,6 +13,10 @@ float b=sin(u.x*6.9-u.y*3.4+t*1.62)*sin(u.y*4.35+t*2.09)+sin(u.y*4.52+u.x*3.02-t
 float2 chop=float2(sin(u.x*12.2+u.y*3+t*2.4),cos(u.y*19.-u.x*5.-t*2.7));
 float froth=frac(56.73*sin(dot(floor(p*.23+warp*1.2+chop*3),float2(14.78,42.59))));
 float2 fine=float2(sin(32*u.x+21*u.y+t*5),cos(18*u.x-36*u.y-t*4.2));
+fine*=fineGain;
+chop*=.36+.64*midGain;
+b*=.55+.45*midGain;
+froth=lerp(.5,froth,fineGain);
 float wave=a*.55+b*.46;
 float2 grad=warp*.066+float2(a,b)*.067+chop*.025+fine*.009;
 grad*=1-.34*smoothstep(1050,4100,length(Cam-Pt));
@@ -71,7 +79,13 @@ float shadow=0,foam=0,halo=0,orb=0;
         grad+=wake*chop*.16;
     }
     if(k==0 && z<275) halo=1-smoothstep(2,6,abs(r-140-.8*b));
-    if(k==4) orb=1-smoothstep(2,6,abs(r-155));
+    if(k==4)
+    {
+        // Make the landing ring scale gently with the pixel footprint.
+        float width=clamp(footprint*.44,1.,9.);
+        orb=1-smoothstep(2.,6.+width,abs(r-155));
+        shadow=max(shadow,(.26+.57*contact)*(1-smoothstep(28.,158.+abs(z)*.08,r)));
+    }
 }
 float dt=t-Blast.z;
 float radial=length(p-Blast.xy);
@@ -92,7 +106,8 @@ float2 pitch=p+grad*22+warp*3;
 float ring=abs(length(pitch)-626);
 float mid=max(abs(pitch.x),626-length(pitch));
 float box=abs(length(float2(abs(pitch.x)-3360,pitch.y))-1070);
-float stripe=1-smoothstep(4,10,min(min(mid,ring),box));
+float lineWidth=clamp(footprint*.38,.5,14.);
+float stripe=(1-smoothstep(max(0.,5.-lineWidth),9.+lineWidth,min(min(mid,ring),box)))*min(1.,11./lineWidth);
 col=lerp(col,float3(.14,.8,.81),stripe*.34);
 col=lerp(col,side,.23*smoothstep(2460,3160,abs(pitch.x))*(1-smoothstep(550,854,abs(pitch.y))));
 col+=float3(.024,.35,.37)*smoothstep(2880,3080,l+a*12);
@@ -119,7 +134,12 @@ reflection+=float3(.41,.67,.86)*pow(saturate(dot(ray,normalize(float3(.59,-.59,.
     float spec=(1.-smoothstep(48.,k==4?148.:101.,length(o-ray*along)))*step(0.,along)*(1-smoothstep(330,1580,along));
     reflection=lerp(reflection,k==4?float3(1,.64,.14):(k<2?blue:orange)*.48,spec*.72);
 }
-col+=reflection*(.22+.69*fres);
+// Narrow glints on wave crests and a darker trough under the reflected ribbon.
+float3 lamp=normalize(float3(-.57,.51,.64));
+float shine=pow(saturate(dot(ray,lamp)),174.)*midGain;
+col+=reflection*(.19+.62*fres)*(.89+.11*midGain);
+col+=float3(.81,.98,1.)*shine*1.62;
+col*=1-.055*saturate(-a-b);
 col+=float3(.12,.42,.54)*smoothstep(.32,.59,grad.y+grad.x);
 col=lerp(col,float3(.58,1.2,1.47),saturate(foam));
 col=lerp(col,float3(.046,1.42,1.04),halo*.93);
