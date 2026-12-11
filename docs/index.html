@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Otter Rush — Own the Dome</title>
-  <meta name="description" content="Watch Otter Rush in action. Dive, dash and race over the glass dome in this single-player 2v2 aquatic soccer game.">
+  <meta name="description" content="Play Otter Rush in your browser. Dive, dash and race over the glass dome in this single-player 2v2 aquatic soccer game.">
   <meta name="theme-color" content="#04173d">
   <meta property="og:title" content="Otter Rush — Glasswater Cup">
-  <meta property="og:description" content="One otter, one teammate and a 68-meter water arena. Watch the gameplay trailer.">
+  <meta property="og:description" content="One otter, one teammate and a 68-meter water arena. Play in your browser or watch the trailer.">
   <meta property="og:image" content="https://nearbycoder.github.io/otter-rush/images/cover.jpg">
   <meta property="og:type" content="website">
   <link rel="icon" href="images/crest.svg">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/display.woff2">
-  <link rel="stylesheet" href="site.css?v=2">
+  <link rel="stylesheet" href="site.css?v=3">
   <script defer src="site.js?v=2"></script>
 </head>
 <body>
@@ -30,11 +30,11 @@
     <div class="nav container">
       <a class="brand" href="#main" aria-label="Otter Rush home"><img width="57" height="45" alt="" src="images/crest.svg">OTTER <em>RUSH</em></a>
       <nav aria-label="Main"><a href="#game">Moves</a><a href="#gallery">Gallery</a><a href="#controls">Controls</a></nav>
-      <a class="source" href="https://github.com/nearbycoder/otter-rush">Get the project <svg><use href="#arrow"/></svg></a>
+      <a class="source" href="#download">Download <svg><use href="#arrow"/></svg></a>
     </div>
   </header>
   <main id="main">
-    <section class="hero" aria-label="Otter Rush gameplay trailer">
+    <section class="hero" aria-label="Play Otter Rush">
       <picture><img class="team" fetchpriority="high" src="images/rush.webp" alt="Cover illustration of two racing otters lunging through a wave for the ball" width="1672" height="941"></picture>
       <div class="container hero-content">
         <div class="lead">
@@ -42,8 +42,8 @@
           <h1><img alt="Otter Rush" src="images/otter-rush.webp" width="1280" height="640"></h1>
           <p class="tagline">Take 2v2 soccer to the water. Dive under your rivals, race over the dome and smash it home.</p>
           <div class="hero-actions">
-            <a class="cta" data-trailer href="media/trailer.mp4?v=2"><span class="round"><svg><use href="#play"/></svg></span>Watch trailer <small>0:30</small></a>
-            <a class="hero-link" href="#game">See the moves <svg><use href="#arrow"/></svg></a>
+            <a class="cta" href="play/"><span class="round"><svg><use href="#play"/></svg></span>Play now <small>In browser</small></a>
+            <a class="hero-link" data-trailer href="media/trailer.mp4?v=2"><svg><use href="#play"/></svg> Watch trailer <small>0:30</small></a>
           </div>
         </div>
       </div>
@@ -94,7 +94,7 @@
         <h2>Play for <em>Tide.</em></h2>
         <p>You’re in blue. Team up with a bot to protect your net and send the ball past two Coral defenders.</p>
         <p>Score five or lead at the two-minute whistle. If it’s tied, the next goal wins.</p>
-        <a class="inline" data-trailer href="media/trailer.mp4?v=2"><svg><use href="#play"/></svg> Watch the trailer</a>
+        <a class="inline" href="play/"><svg><use href="#play"/></svg> Play in your browser</a>
       </div>
       <div class="pad">
         <div class="toggles" role="group" aria-label="Choose control scheme">
@@ -111,17 +111,24 @@
         </dl>
       </div>
     </div></section>
-    <section class="build">
+    <section class="build" id="download">
       <div class="container">
-        <p class="label">Single-player prototype</p>
+        <p class="label">Offline desktop edition</p>
         <h2>Own the <em>dome.</em></h2>
-        <p>Play on Mac with Unreal Engine 5.9. Get the project, launch instructions and editable Blender models on GitHub.</p>
-        <a class="cta" href="https://github.com/nearbycoder/otter-rush#play-on-mac">Get the project <svg><use href="#arrow"/></svg></a>
+        <p>Take all eight tracks, three bot levels and the full arena offline. Choose your computer to download the WebGL edition.</p>
+        <div class="platforms">
+          <a href="https://github.com/nearbycoder/otter-rush/releases/download/v0.2.0/Otter-Rush-Windows-x64.zip"><span>Windows</span>64-bit · ZIP</a>
+          <a href="https://github.com/nearbycoder/otter-rush/releases/download/v0.2.0/Otter-Rush-Mac-arm64.zip"><span>Mac</span>Apple silicon · ZIP</a>
+          <a href="https://github.com/nearbycoder/otter-rush/releases/download/v0.2.0/Otter-Rush-Mac-x64.zip"><span>Mac</span>Intel · ZIP</a>
+          <a href="https://github.com/nearbycoder/otter-rush/releases/download/v0.2.0/Otter-Rush-Linux-x64.deb"><span>Linux</span>Debian / Ubuntu · x64</a>
+        </div>
+        <p class="notes">Preview builds may trigger a system warning. You can also <a href="play/">play in your browser</a> without installing anything.</p>
+        <a class="inline" href="https://github.com/nearbycoder/otter-rush">Unreal Engine project &amp; Blender assets <svg><use href="#arrow"/></svg></a>
       </div>
     </section>
   </main>
   <footer class="container"><a class="brand" href="#main"><img width="44" height="35" alt="" src="images/crest.svg">OTTER <em>RUSH</em></a><p>Music by Eleven Music · Voice by ElevenLabs</p></footer>
-  <dialog id="movie" aria-label="Otter Rush gameplay trailer">
+  <dialog id="movie" aria-label="Play Otter Rush">
     <button class="close" aria-label="Close trailer"><svg><use href="#close"/></svg></button>
     <video controls playsinline preload="none" poster="images/cover.jpg" src="media/trailer.mp4?v=2">
       <track kind="captions" label="English" srclang="en" src="media/en.vtt?v=2">
