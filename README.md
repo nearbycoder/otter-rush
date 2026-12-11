@@ -1,6 +1,6 @@
 # Otter Rush
 
-[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.2.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
+[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.3.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
@@ -14,6 +14,8 @@
 
 If a pad disconnects, the match freezes. Press **A** on the reconnected pad or a replacement to take the vacant seat, then **Menu / Start** to resume. The score and clock stay intact. Button names use the Xbox layout.
 
+[![Four independent cameras during a local game](docs/images/Split.webp)](https://nearbycoder.github.io/otter-rush/play/)
+
 ## Play in a browser
 
 Open [the arena](https://nearbycoder.github.io/otter-rush/play/) in a WebGL 2 browser, choose Calm, Sport or Pro, then select **Play solo**. The match runs locally. No account or voice service is needed. The first play loads the music and announcer. On phones, turn the screen sideways for the largest view of the field. If you switch tabs, play pauses automatically.
@@ -22,7 +24,7 @@ Use **Auto** on the menu or pause screen to cycle through Auto, 1080p, 1440p and
 
 ## Play offline
 
-The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.2.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
+The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.3.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
 
 - **Mac** — choose Apple silicon or Intel, unzip and open Otter Rush.app.
 - **Windows x64** — extract the full ZIP and run Otter Rush.exe in its folder.
