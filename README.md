@@ -1,6 +1,6 @@
 # Otter Rush
 
-[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.3.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
+[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.4.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
@@ -29,7 +29,7 @@ Use **Auto** on the menu or pause screen to cycle through Auto, 1080p, 1440p and
 
 ## Play offline
 
-The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.3.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
+The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.4.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
 
 - **Mac** — choose Apple silicon or Intel, unzip and open Otter Rush.app.
 - **Windows x64** — extract the full ZIP and run Otter Rush.exe in its folder.
