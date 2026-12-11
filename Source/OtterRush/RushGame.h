@@ -13,7 +13,7 @@ class UMaterialInstanceDynamic;
 class UAudioComponent;
 class USoundWaveProcedural;
 
-enum class EPanel { Title, Guide, Play, Paused, Results, Display };
+enum class EPanel { Title, Guide, Play, Paused, Results, Display, Lobby };
 struct FRushParticle
 {
     FVector Position, Velocity;
@@ -74,7 +74,31 @@ public:
     static constexpr float BaseW=1600, BaseH=900;
     float Width=BaseW, Height=BaseH, Scale=1;
     bool Pressed(int Index) const;
+    int LocalSeat=0;
+    int Devices[4]={-1,-1,-1,-1};
+    int OpenSeat() const;
+    bool SplitError=false;
 private:
+    // One host owns the simulation, stadium and mixer. Additional controllers
+    // supply local player views only, independently of physical device order.
+    UPROPERTY() TArray<TObjectPtr<ARushController>> Views;
+    struct FPadState { Rush::Vec Stick; bool Dive=false, Trigger=false; };
+    struct FPadPress { int Device; FKey Key; };
+    TMap<int,FPadState> Pads;
+    TArray<FPadPress> Presses;
+    std::array<Rush::Input,4> Commands{};
+    bool SoloWide=false,LocalTest=false;
+    void BindPads();
+    void UnbindPads();
+    bool OnPadKey(FInputKeyEventArgs& Event);
+    bool OnPadAxis(FInputKeyEventArgs& Event,float& Value,float& Time,int32& Samples);
+    void Unplug(int Device);
+    void LostFocus();
+    void LocalControls();
+    void CreateViews();
+    void CloseViews();
+    void LocalLenses(float Dt);
+    void RunLocalTest();
     UPROPERTY() TObjectPtr<ACameraActor> RigCamera;
     UPROPERTY() TObjectPtr<AActor> Stage;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Water;
@@ -105,7 +129,7 @@ private:
     FVector2D LastMouse=FVector2D(-100,-100);
     Rush::ChaseView View;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Underwater;
-    UStaticMeshComponent* Pool=nullptr;
+    UStaticMeshComponent *Pool=nullptr,*ClearPool=nullptr,*Glass=nullptr;
     FVector WaterBlast=FVector(10000,0,-1);
     Rush::Input Latched{};
     EPanel BeforeGuide=EPanel::Title;

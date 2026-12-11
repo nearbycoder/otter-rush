@@ -63,6 +63,9 @@ void ARushController::BuildStage()
     Pool=Part(TEXT("Lagoon"));
     Water=Pool->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Water.M_Water")));
     Underwater=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Underwater.M_Underwater")),this);
+    ClearPool=Part(TEXT("Lagoon"));
+    ClearPool->SetMaterial(0,Underwater);
+    ClearPool->SetVisibility(false);
     auto* Floor=Part(TEXT("Lagoon"));
     Floor->SetMaterial(0,Water);
     Floor->SetWorldLocation(FVector(0,0,-660));
@@ -73,7 +76,8 @@ void ARushController::BuildStage()
     Roof=Part(TEXT("Canopy"));
     Roof->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Ribs.M_Ribs")));
     FixedStadium.Add({Roof,Roof->GetComponentTransform()});
-    Part(TEXT("Glass"))->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Glass.M_Glass")));
+    Glass=Part(TEXT("Glass"));
+    Glass->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Glass.M_Glass")));
     for(int i=0;i<16;i++)
     {
         FRotator Angle(0,i*22.5,0);
@@ -129,6 +133,7 @@ void ARushController::BeginPlay()
 {
     Super::BeginPlay();
     if(!IsLocalController()) return;
+    LocalTest=FParse::Param(FCommandLine::Get(),TEXT("ReefLocal"));
     RideTest=FParse::Param(FCommandLine::Get(),TEXT("ReefRide"));
     InputTest=FParse::Param(FCommandLine::Get(),TEXT("ReefControls"));
     Demo=FParse::Param(FCommandLine::Get(),TEXT("Spectate"));
@@ -152,6 +157,8 @@ void ARushController::BeginPlay()
     P.bOverride_VignetteIntensity=true; P.VignetteIntensity=.26f;
     P.bOverride_ColorSaturation=true; P.ColorSaturation=FVector4(1,1,1,1.07);
     SetViewTarget(RigCamera);
+    if(GetWorld()->GetFirstPlayerController()!=this) return;
+    BindPads();
     BuildStage();
     Wordmark=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Reef/T_Wordmark.T_Wordmark"));
     if(!Verify && !RideTest && !InputTest && !Filming) LoadPreferences();
@@ -165,6 +172,8 @@ void ARushController::BeginPlay()
 }
 void ARushController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if(Stage) UnbindPads();
+    if(RigCamera && Reason==EEndPlayReason::Destroyed) RigCamera->Destroy();
     if(Filming) CloseFilm();
     if(Audio) Audio->Stop();
     Super::EndPlay(Reason);
@@ -274,6 +283,7 @@ void ARushController::Pose(float Dt)
 }
 void ARushController::UpdateLens(float Dt)
 {
+    if(Game.local) {LocalLenses(Dt);return;}
     const bool Poster=Panel==EPanel::Title || (Panel==EPanel::Guide && BeforeGuide==EPanel::Title);
     const FVector P=XYZ(Game.players[0].p);
     const FVector B=XYZ(Game.ball.p);
@@ -507,13 +517,13 @@ void ARushController::Receive(const Rush::Event& E)
     else if(!Filming)
     {
         if(E.kind==Whistle) Call(Game.overtime?8:(Game.elapsed>0?11:1),true);
-        if(E.actor==0)
+        if(E.actor>=0 && (Game.local || E.actor==0))
         {
             if(E.kind==Power) Call(5);
             if(E.kind==Smash) Call(26);
             if(E.kind==Block) Call(Game.blocks%2?20:27);
-            if(E.kind==Breach && Game.players[0].surge>0) Call(28);
-            if(E.kind==Leap && Game.players[0].freeFall>0) Call(29);
+            if(E.kind==Breach && Game.players[E.actor].surge>0) Call(28);
+            if(E.kind==Leap && Game.players[E.actor].freeFall>0) Call(29);
         }
         if(E.kind==Post) Call(6);
     }
@@ -549,12 +559,14 @@ void ARushController::Receive(const Rush::Event& E)
     }
     FVector To=P-RigCamera->GetActorLocation();
     float Right=FVector::DotProduct(To.GetSafeNormal(),RigCamera->GetActorRightVector());
-    bool Local=E.actor==0 || E.kind==Goal || E.kind==Whistle || E.kind==Count;
+    bool Local=Game.local || E.actor==0 || E.kind==Goal || E.kind==Whistle || E.kind==Count;
     float Attenuation=Local?1:FMath::Clamp(1450.f/float(To.Size()+300),.18f,.78f);
     Sound(int(E.kind),Attenuation,Local?0:Right*.85f);
 }
 void ARushController::Change(EPanel Next)
 {
+    if(Next==EPanel::Title && (Game.local || Panel==EPanel::Lobby)) CloseViews();
+    Commands={};
     if(Next==EPanel::Guide) BeforeGuide=Panel;
     if(Next==EPanel::Display) PreviousMenu=Panel;
     Snap=Panel==EPanel::Title || Next==EPanel::Title;
@@ -573,9 +585,10 @@ void ARushController::Change(EPanel Next)
 }
 void ARushController::StartRound()
 {
-    Game.start(Level,static_cast<unsigned>(Rand.RandRange(1,65000)));
+    Game.start(Level,static_cast<unsigned>(Rand.RandRange(1,65000)),Views.Num()==4);
+    for(auto& Player:Views) {Player->View={};Player->Snap=true;}
     Thirty=Ten=RideCalled=false;Speech=-1;NextSpeech=0;
-    Intro=InputTest?0:1.53f; View={};
+    Intro=(InputTest || Game.local)?0:1.53f; View={};
     WaterBlast=FVector(10000,0,-1);
     Particles.Reset(); Highlight=0; Shake=0; Flash=0; Bank=0;
     Change(EPanel::Play); Snap=true;
@@ -594,6 +607,7 @@ void ARushController::Act(int Index)
     if(Index==12) {Change(EPanel::Paused);return;}
     if(Panel==EPanel::Title)
     {
+        if(Index==5) Change(EPanel::Lobby);
         if(Index==0) StartRound();
         if(Index==1) {Level=(Level+1)%3;SavePreferences();}
         if(Index==2) Change(EPanel::Guide);
@@ -627,6 +641,11 @@ void ARushController::ReadControls()
     if(SX<=0 || SY<=0) return;
     Scale=FMath::Min(SX/BaseW,SY/BaseH); Width=SX/Scale; Height=SY/Scale;
     auto Tap=[&](FKey Key){ return WasInputKeyJustPressed(Key); };
+    if(Game.local || Panel==EPanel::Lobby || !Presses.IsEmpty())
+    {
+        LocalControls();
+        return;
+    }
     auto Down=[&](FKey Key){ return IsInputKeyDown(Key); };
     auto Axis=[&](FKey Key){return GetInputAnalogKeyState(Key);};
     auto At=[&](FVector2D P)
@@ -702,7 +721,16 @@ void ARushController::ReadControls()
         if((PLATFORM_IOS || PLATFORM_ANDROID) && Count==5) Count=Panel==EPanel::Title?3:4;
         bool Next=Tap(EKeys::Down)||Tap(EKeys::S)||Tap(EKeys::Gamepad_DPad_Down)||Tap(EKeys::Gamepad_LeftStick_Down);
         bool Prev=Tap(EKeys::Up)||Tap(EKeys::W)||Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::Gamepad_LeftStick_Up);
-        if(Next||Prev) {Choice=(Choice+Count+(Next?1:-1))%Count;Sound(15,.55f);}
+        if((Next||Prev) && Panel==EPanel::Title)
+        {
+            constexpr int Order[]={0,1,5,2,3,4};
+            int N=(PLATFORM_IOS||PLATFORM_ANDROID)?4:6;
+            int AtIndex=0;
+            while(AtIndex<N && Order[AtIndex]!=Choice) ++AtIndex;
+            Choice=Order[(AtIndex+N+(Next?1:-1))%N];
+            Sound(15,.55f);
+        }
+        else if(Next||Prev) {Choice=(Choice+Count+(Next?1:-1))%Count;Sound(15,.55f);}
         if(Panel==EPanel::Title && Choice==1)
         {
             if(Tap(EKeys::Left)||Tap(EKeys::Gamepad_DPad_Left)) {Level=(Level+2)%3; SavePreferences();}
@@ -729,8 +757,8 @@ void ARushController::ReadControls()
 void ARushController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
-    if(!RigCamera) return;
-    float Dt=(InputTest||RideTest||Filming)?1.f/60:FMath::Min(DeltaSeconds,.10f);
+    if(!Stage || !RigCamera) return;
+    float Dt=(LocalTest||InputTest||RideTest||Filming)?1.f/60:FMath::Min(DeltaSeconds,.10f);
     if(Filming && !FilmFrame()) return;
     ReadControls();
     if(Filming)
@@ -776,7 +804,13 @@ void ARushController::PlayerTick(float DeltaSeconds)
             {
                 Bank-=Rush::Step;
                 auto Last=Game.phase;
-                Game.tick(Latched,Demo);
+                if(Game.local)
+                {
+                    Game.tickLocal(Commands);
+                    if(Last==Rush::Phase::Live)
+                        for(auto& Move:Commands) Move.jump=Move.burst=Move.block=false;
+                }
+                else Game.tick(Latched,Demo);
                 if(Last==Rush::Phase::Live) { Latched.jump=false;Latched.burst=false;Latched.block=false; }
                 for(int i=0;i<Game.count;i++) Receive(Game.events[i]);
                 if(Game.phase==Rush::Phase::Finished) {Change(EPanel::Results);Call(Game.score[0]>Game.score[1]?9:10,true);break;}
@@ -791,7 +825,8 @@ void ARushController::PlayerTick(float DeltaSeconds)
     }
     SoundTick();
     if(Filming) return;
-    if(RideTest) RunRideTest(Dt);
+    if(LocalTest) RunLocalTest();
+    else if(RideTest) RunRideTest(Dt);
     else if(InputTest) RunInputTest();
     else if(Verify) RunCheck(Dt);
 }

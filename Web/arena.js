@@ -246,6 +246,7 @@ export async function arena(canvas,bytes) {
     u.tracks.value[4].set(b.x,b.y,b.z-103)
     drops.show(dt)
     active=game.local?4:1
+    u.SplitPlay.value=+game.local
     for(let i=0;i<active;i++)align(game,cameras[i],i,dt,snap,menu)
     renderViews()
     // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.

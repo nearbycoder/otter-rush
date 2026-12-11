@@ -22,7 +22,7 @@ function glsl(body) {
 
 export function materials() {
   const vectors=n=>Array.from({length:n},()=>new T.Vector3())
-  const uniforms={Seconds:{value:0},tracks:{value:vectors(5)},flow:{value:vectors(4)},Blast:{value:new T.Vector3(0,0,-10)}}
+  const uniforms={SplitPlay:{value:0},Seconds:{value:0},tracks:{value:vectors(5)},flow:{value:vectors(4)},Blast:{value:new T.Vector3(0,0,-10)}}
   const both=`
     varying vec3 Pt,Norm,Dye;
     varying vec2 Coords;
@@ -48,6 +48,7 @@ export function materials() {
       `,
       fragmentShader:both+`
         uniform vec3 tracks[5],flow[4],Blast;
+        uniform float SplitPlay;
         vec3 shade(vec3 Cam,vec3 Eye,inout float AlphaOut){${glsl(body)}}
         void main(){
           vec3 eye=cameraPosition*mirror;

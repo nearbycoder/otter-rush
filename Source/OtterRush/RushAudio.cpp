@@ -50,9 +50,10 @@ void ARushController::Commentary()
     if(Game.phase!=Rush::Phase::Live) return;
     if(!Thirty && !Game.overtime && Game.clock<=30) {Thirty=true;Call(7);}
     if(!Ten && !Game.overtime && Game.clock<=10) {Ten=true;Call(12);}
-    if(Riding() && Game.players[0].height>900 && !RideCalled)
-    {RideCalled=true;Call(4);}
-    if(!Riding()) RideCalled=false;
+    bool High=false;
+    for(int i=0;i<(Game.local?4:1);i++) High|=Game.players[i].riding && Game.players[i].height>900;
+    if(High && !RideCalled) Call(4);
+    RideCalled=High;
 }
 
 void ARushController::Sound(int Cue,float Gain,float Pan)
@@ -96,8 +97,15 @@ void ARushController::SoundTick()
         Energy=Game.phase==Rush::Phase::Goal?1.f:
             .25f*FMath::SmoothStep(1370.f,3150.f,FMath::Abs(Game.ball.p.x))+.12f*FMath::Min(1.f,Game.ball.v.length()/1800);
     }
-    auto& You=Game.players[0];
-    float Speed=Panel==EPanel::Play?FMath::Min(1.f,You.v.length()/1900):0;
+    float Speed=0;
+    bool Deep=true,OnGlass=false;
+    for(int i=0;i<(Game.local?4:1);i++)
+    {
+        const auto& Swimmer=Game.players[i];
+        Deep&=Swimmer.down;
+        OnGlass|=Swimmer.riding;
+        if(Panel==EPanel::Play) Speed=FMath::Max(Speed,FMath::Min(1.f,Swimmer.v.length()/1900));
+    }
     for(int i=0;i<Samples;i++,Beat++)
     {
         RandomState=RandomState*1664525u+1013904223u;
@@ -112,10 +120,10 @@ void ARushController::SoundTick()
         Formant[3]=Formant[2];Formant[2]=High;
         Cheers*=.999969f;
         ImpactDip*=.99982f;
-        Depth+=((You.down && Panel==EPanel::Play?1.f:0.f)-Depth)*.00078f;
+        Depth+=((Deep && Panel==EPanel::Play?1.f:0.f)-Depth)*.00078f;
         float Out=Noise*(.048f+.016f*S(Beat/(Rate*4.f)));
         Out+=(Low+.54f*High+Noise*.64f)*(.023f+.165f*Roar+.15f*Cheers);
-        Out+=Speed*(You.riding?Swash*.57f:(Noise-Swash)*.22f)*(.81f+.19f*S(Beat*.00006f));
+        Out+=Speed*(OnGlass?Swash*.57f:(Noise-Swash)*.22f)*(.81f+.19f*S(Beat*.00006f));
         float Side=0;
         for(int j=Voices.Num()-1;j>=0;j--)
         {

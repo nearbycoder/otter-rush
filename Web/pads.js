@@ -21,9 +21,10 @@ export class Gamepads {
       if(!list[index]?.connected||list[index].id!==pad.id)this.remove(index)
     }
     const active=[]
-    for(const device of list){
+    for(let index=0;index<list.length;index++){
+      const device=list[index]
       if(!device?.connected)continue
-      const {index,id}=device
+      const {id}=device
       let pad=this.devices.get(index)
       if(!pad){
         pad={index,id,down:[],taps:0,edge(n){return this.down[n]&&!this.previous[n]}}

@@ -121,6 +121,9 @@ UMaterial* Shader(const FString& Name)
     }
     if(Name==TEXT("Water"))
     {
+        auto* Split=NewObject<UMaterialExpressionScalarParameter>(Mat);
+        Split->ParameterName=TEXT("SplitPlay");
+        Add(Split,Split->ParameterName);
         for(int i=0;i<10;i++)
         {
             auto* Track=NewObject<UMaterialExpressionVectorParameter>(Mat);

@@ -1,4 +1,5 @@
 #include "RushGame.h"
+#include "Kismet/GameplayStatics.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "Engine/Engine.h"
@@ -241,4 +242,84 @@ void ARushController::CloseFilm()
 {
     if(Grab.IsValid()) UGameViewportClient::OnScreenshotCaptured().Remove(Grab);
     Grab.Reset(); Frames.Reset(); Track.Reset();
+}
+
+// Drive the real viewport delegates with four non-contiguous input IDs.
+void ARushController::RunLocalTest()
+{
+    auto* Client=GetWorld()->GetGameViewport();
+    auto Tap=[&](int Id,FKey Key)
+    {
+        for(auto Type:{IE_Pressed,IE_Released})
+            Client->InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(Id),Key,Type,FPlatformTime::Cycles64()));
+    };
+    auto Shot=[&](const TCHAR* Name)
+    {
+        FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Checks")/(FString(Name)+TEXT(".png")));
+        FScreenshotRequest::RequestScreenshot(File,false,false);
+    };
+    auto Test=[&](bool Pass,const TCHAR* What)
+    {
+        if(!Pass) ++Failures;
+        UE_LOG(LogTemp,Display,TEXT("ReefLocal %s | %s"),Pass?TEXT("PASS"):TEXT("FAIL"),What);
+    };
+    const auto Join=EKeys::Gamepad_FaceButton_Bottom;
+    const auto Menu=EKeys::Gamepad_Special_Right;
+    const auto Back=EKeys::Gamepad_FaceButton_Right;
+    switch(++TestFrame)
+    {
+        case 30: Shot(TEXT("LocalTitle"));Tap(5,EKeys::Gamepad_FaceButton_Left);break;
+        case 33: Tap(5,Join);Tap(5,Join);Tap(3,Join);Tap(1,Join);Tap(5,Menu);break;
+        case 37:
+            Test(Panel==EPanel::Lobby && OpenSeat()==3 && Devices[1]==3,TEXT("unique seats and join order"));
+            Shot(TEXT("LocalLobby"));Tap(6,Join);break;
+        case 41: Tap(1,Menu);break;
+        case 49:
+            Test(Game.local && Views.Num()==4 && Panel==EPanel::Play,TEXT("one match, four local players"));
+            if(Views.Num()!=4) {TestFrame=300;break;}
+            Game.phase=Rush::Phase::Live;Game.ball.height=105;
+            break;
+        case 74: Shot(TEXT("LocalMatch"));break;
+        case 78:
+            Tap(3,EKeys::Gamepad_FaceButton_Top);
+            Tap(5,EKeys::Gamepad_RightShoulder);
+            Tap(6,Join);
+            Client->InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(1),Back,IE_Pressed,FPlatformTime::Cycles64()));
+            Client->InputAxis(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(6),EKeys::Gamepad_LeftY,1.f,1.f/60,1,FPlatformTime::Cycles64()));
+            break;
+        case 90:
+            Test(Game.players[0].guard>0 && Game.players[3].height>50 && Game.players[3].v.x< -200,TEXT("simultaneous block, jump and independent steering"));
+            Test(!Wide && Views[1]->Wide && !Views[2]->Wide && !Views[3]->Wide,TEXT("individual overhead camera"));break;
+        case 107:
+            Test(Game.players[2].down && Views[2]->View.z<0 && View.z>0,TEXT("underwater and surface cameras"));
+            Shot(TEXT("LocalDive"));break;
+        case 113:
+            TestTime=Game.clock;Unplug(1);Tap(5,Join);Tap(6,Menu);break;
+        case 120:
+            Test(Panel==EPanel::Paused && OpenSeat()==2 && Game.clock==TestTime,TEXT("unplug pauses, occupied pads cannot steal a seat"));
+            Shot(TEXT("LocalLost"));Tap(7,Join);break;
+        case 125: Tap(7,Menu);break;
+        case 131:
+            Test(Panel==EPanel::Play && Devices[2]==7 && Game.clock<TestTime,TEXT("replacement keeps team and resumes"));
+            Game.score[1]=4; Game.ball={{-3198,0},{-910,0},117}; break;
+        case 135:
+            Test(Game.score[1]==5 && Game.phase==Rush::Phase::Goal,TEXT("Coral goal"));
+            Game.timer=.01f;break;
+        case 140: Test(Panel==EPanel::Results,TEXT("results"));Tap(3,Menu);break;
+        case 145:
+            Test(Game.local && Game.score[1]==0 && Game.phase==Rush::Phase::Ready && Devices[2]==7,TEXT("rematch"));
+            Tap(7,Menu);break;
+        case 148: Tap(5,Back);break;
+        case 153:
+            Test(Panel==EPanel::Title && !Game.local && Views.IsEmpty() && UGameplayStatics::GetNumLocalPlayerControllers(this)==1,TEXT("tear down extra cameras and players"));
+            StartRound();break;
+        case 168:
+            Test(Panel==EPanel::Play && !Game.local,TEXT("solo after split screen"));
+            Shot(TEXT("LocalSolo"));break;
+    }
+    if(TestFrame>172)
+    {
+        UE_LOG(LogTemp,Display,TEXT("ReefLocal done | %d failures"),Failures);
+        FPlatformMisc::RequestExitWithStatus(false,Failures?1:0);
+    }
 }

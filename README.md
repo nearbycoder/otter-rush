@@ -36,7 +36,7 @@ The native Unreal Engine project includes a local game launcher. The Mac develop
 
 1. Clone this repository or download the main branch and extract it.
 2. Double-click **Play Otter Rush.command**. If the engine lives outside the launcher's search paths, launch from Terminal with the engine root set as shown below. The first run builds the project module and may take several minutes while Metal shaders compile.
-3. Choose Calm, Sport or Pro bots, then select **Play 2v2**. Choose **Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
+3. Select **Solo 2v2** with Calm, Sport or Pro bots, or select **4P Split Screen** with four controllers. Choose **Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
 
 ```sh
 export UE_ROOT="$HOME/UnrealEngine-5.9.0"
@@ -93,7 +93,7 @@ CHECK_W=3840 CHECK_H=2160 Tools/check.sh
 Tools/check.sh -ReefRide -nosound
 ```
 
-The tests exercise 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer combines two AI rallies with staged starts and scripted inputs for the dive, save, jump and dome crossing. Gameplay runs in Unreal. The edit adds slow motion, side cameras, animated type and a separate illustrated title card. The playbook shows isolated moves, and the gallery includes gameplay with the HUD. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
+The tests exercise four-player joins, simultaneous controls, disconnect recovery, rematches, 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer combines two AI rallies with staged starts and scripted inputs for the dive, save, jump and dome crossing. Gameplay runs in Unreal. The edit adds slow motion, side cameras, animated type and a separate illustrated title card. The playbook shows isolated moves, and the gallery includes gameplay with the HUD. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
 
 After editing the Blender scenes, run `Tools/art.sh`. Use `Tools/art.sh --shaders` for material-only changes. The optional `--regenerate` switch rebuilds both Blender scenes from their scripts and overwrites edits to those scenes.
 

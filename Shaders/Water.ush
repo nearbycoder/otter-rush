@@ -50,7 +50,7 @@ if(Pt.z< -400 || Cam.z< -3)
 }
 float3 blue=float3(.006,.198,1.57),orange=float3(1.89,.133,.018);
 float3 side=lerp(blue,orange,smoothstep(-530,530,p.x));
-float shadow=0,foam=0,halo=0,orb=0;
+float shadow=0,foam=0,halo=0,coralHalo=0,orb=0;
 [unroll] for(int k=0;k<5;k++)
 {
     float2 d=p-tracks[k].xy;
@@ -78,7 +78,12 @@ float shadow=0,foam=0,halo=0,orb=0;
         foam+=wake*saturate(.47+.29*chop.x+.32*b)*(1-smoothstep(40,127,across));
         grad+=wake*chop*.16;
     }
-    if(k==0 && z<275) halo=1-smoothstep(2,6,abs(r-140-.8*b));
+    if(k<4 && z<275 && (k==0 || SplitPlay>.5))
+    {
+        float mark=1-smoothstep(2,6,abs(r-140-.8*b));
+        if(k<2) halo=max(halo,mark);
+        else coralHalo=max(coralHalo,mark);
+    }
     if(k==4)
     {
         // Make the landing ring scale gently with the pixel footprint.
@@ -143,4 +148,5 @@ col*=1-.055*saturate(-a-b);
 col+=float3(.12,.42,.54)*smoothstep(.32,.59,grad.y+grad.x);
 col=lerp(col,float3(.58,1.2,1.47),saturate(foam));
 col=lerp(col,float3(.046,1.42,1.04),halo*.93);
+col=lerp(col,float3(1.72,.16,.055),coralHalo*.93);
 return lerp(col,float3(1.58,.91,.12),orb*.88);

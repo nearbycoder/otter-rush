@@ -154,20 +154,20 @@ struct FOverlay
             Text(PC.MovieFrame()<240?TEXT("2v2  AQUATIC SOCCER"):TEXT("OWN THE DOME"),A,Bar-3,32,Deep,true);
             return;
         }
-        float T=Y+20;
+        float T=Y+2;
         bool Play=PC.Choice==0;
         double L=Play?486:467;
         Bezel(A,T,L,94,Play,true);
         Dot(A-175,T,31,Play?Paint(0xfff592):Paint(0x0b2876));
         Dot(A-175,T-2,29,Play?Deep:Mint);
         Icon(0,A-173,T-2,17,Play?Lemon:Deep);
-        Text(TEXT("PLAY"),A-50,T-5,55,Play?Deep:White,true);
+        Text(TEXT("SOLO"),A-50,T-5,55,Play?Deep:White,true);
         Plate(A+97,T-3,106,46,14,Deep,Ink,.16);
         Text(TEXT("2v2"),A+97,T-6,32,White,true);
         Icon(7,A+190,T-2,18,Play?Paint(0xb3650d):Mint);
         Hot(0,A,T,L,105);
         static const TCHAR* Levels[]={TEXT("CALM"),TEXT("SPORT"),TEXT("PRO")};
-        T+=105;
+        T+=96;
         bool Bots=PC.Choice==1;
         Bezel(A,T,Bots?458:446,72,Bots);
         Icon(1,A-170,T-2,18,Bots?Deep:Mint);
@@ -176,10 +176,11 @@ struct FOverlay
         for(int I:{-1,1}) Chevron(A+85+I*82,T-2,10,I,Mint);
         Text(Levels[PC.Level],A+85,T-4,24,White,true);
         Hot(14,A+6,T,60,69); Hot(1,A,T,448,78);
-        Button(2,TEXT("HOW TO PLAY"),A,T+91,446,72,false,2);
+        Button(5,TEXT("X    4P SPLIT SCREEN"),A,T+84,446,72);
+        Button(2,TEXT("HOW TO PLAY"),A,T+168,446,72,false,2);
         if(!PLATFORM_IOS && !PLATFORM_ANDROID)
         {
-            Button(3,TEXT("DISPLAY"),A,T+182,446,72,false,3);
+            Button(3,TEXT("DISPLAY"),A,T+252,446,72,false,3);
             Plate(W-106,69,132,56,27,PC.Choice==4?Lemon:Ink,PC.Choice==4?Paint(0xffae14):Deep);
             Icon(4,W-143,68,13,PC.Choice==4?Deep:White);
             Text(TEXT("QUIT"),W-86,67,20,PC.Choice==4?Deep:White,true);
@@ -190,6 +191,58 @@ struct FOverlay
         Icon(5,SoundX,69,16,PC.Muted?White:Mint);
         Hot(10,SoundX,70,65,65);
         Jukebox();
+    }
+    void Lobby()
+    {
+        Panel(906,744);
+        Text(TEXT("LOCAL 2v2"),X,Y-294,68,Lemon,true);
+        bool Ready=PC.OpenSeat()<0;
+        Text(PC.SplitError?TEXT("Unable to open four views. Return to the menu and try again."):
+            Ready?TEXT("All four ready! Press Menu to kick off."):TEXT("Press A on each controller to join in order."),X,Y-212,30,White);
+        for(int i=0;i<4;i++)
+        {
+            float A=X+(i%2?194:-194),B=Y+(i<2?-79:88);
+            bool Joined=PC.Devices[i]>=0;
+            Color Team=i<2?Sea:Fire;
+            Plate(A,B,366,146,33,Team,Team);
+            Plate(A,B,359,139,30,Joined?Team:Ink,Deep);
+            Text(FString::Printf(TEXT("P%d   %s"),i+1,i<2?TEXT("TIDE"):TEXT("CORAL")),A,B-27,38,White,true);
+            Text(Joined?TEXT("READY"):TEXT("PRESS A"),A,B+29,29,Joined?Lemon:White,true);
+        }
+        if(Ready) Button(0,TEXT("START MATCH"),X,Y+226,430,82,true);
+        Button(1,TEXT("B    MAIN MENU"),X,Y+309,362,58);
+    }
+    void SplitStatus(int Seat)
+    {
+        for(int I:{-1,1})
+        {
+            Tab(X,Y+I*(Y-2),W,4,Deep);
+            Tab(X+I*(X-2),Y,4,H,Deep);
+        }
+        const auto& P=PC.Game.players[Seat];
+        Color Team=Seat<2?Sea:Fire;
+        Plate(176,69,274,74,32,Team,Deep,.14);
+        Text(FString::Printf(TEXT("P%d   %s"),Seat+1,Seat<2?TEXT("TIDE"):TEXT("CORAL")),176,64,36,White,true,2,Ink);
+        const bool Bonus=P.surge>0 && !P.dash;
+        Plate(245,H-70,420,93,35,Ink,Deep);
+        for(int i=0;i<2;i++)
+        {
+            float A=149+i*192;
+            float Ready=FMath::Clamp(i?1-P.guardDelay/1.45f:Bonus?1.f:1-P.cooldown/Rush::Recharge,0.f,1.f);
+            Text(i?TEXT("BLOCK"):Bonus?TEXT("SURGE"):TEXT("DASH"),A,H-83,28,White,true);
+            Plate(A,H-49,149,10,5,Ink,Ink);
+            if(Ready>.01) Plate(A-74*(1-Ready),H-49,148*Ready,10,5,i?Mint:Lemon,i?Mint:Lemon);
+        }
+        if(PC.Panel==EPanel::Play) return;
+        Tab(X,Y,W,H,Paint(0x020c2b,.68f));
+        bool Done=PC.Panel==EPanel::Results;
+        MatchClock(X,Y-170,Done);
+        FString Title=Done?(PC.Game.score[0]>PC.Game.score[1]?TEXT("TIDE WINS!"):TEXT("CORAL WINS!")):TEXT("PAUSED");
+        int Free=PC.OpenSeat();
+        if(Free>=0) Title=FString::Printf(TEXT("P%d DISCONNECTED"),Free+1);
+        Text(Title,X,Y-18,70,Lemon,true,5);
+        Text(Free>=0?TEXT("PRESS A ON A FREE CONTROLLER TO REJOIN"):Done?TEXT("MENU   REMATCH"):TEXT("MENU   RESUME"),X,Y+95,38,White,true);
+        Text(TEXT("B   MAIN MENU"),X,Y+168,32,Mint,true);
     }
     void Guide()
     {
@@ -279,10 +332,10 @@ struct FOverlay
             Plate(A-51.5+L*.5,B+22,L,4,2,Time<=10?Lemon:Mint,Time<=10?Lemon:Mint);
         }
     }
-    void Score()
+    void Score(int Seat,bool Wide)
     {
         auto& M=PC.Game;
-        bool InCorner=PC.Wide && M.phase!=Rush::Phase::Goal;
+        bool InCorner=Wide && !M.local && M.phase!=Rush::Phase::Goal;
         MatchClock(InCorner?309:X,InCorner&&PC.Touch?175:70);
         if(PC.Highlight>0 && M.phase==Rush::Phase::Live)
         {
@@ -301,7 +354,7 @@ struct FOverlay
             Ring(X,V,67+11*Pop,6,Lemon,T);
             Text(FString::FromInt(FMath::CeilToInt(M.timer)),X,V-6,100+14*Pop,Lemon,true,4);
             Plate(X,V+93,394,46,22,Ink,Deep,.16);
-            Text(M.overtime?TEXT("SUDDEN DEATH"):TEXT("ATTACK THE ORANGE NET"),X,V+91,22,White,true);
+            Text(M.overtime?TEXT("SUDDEN DEATH"):Seat<2?TEXT("ATTACK THE ORANGE NET"):TEXT("ATTACK THE BLUE NET"),X,V+91,22,White,true);
         }
         if(M.phase==Rush::Phase::Goal)
         {
@@ -453,12 +506,20 @@ struct FOverlay
 void ARushHUD::DrawHUD()
 {
     Super::DrawHUD();
-    auto* PC=Cast<ARushController>(GetOwningPlayerController());
-    if(!Canvas || !PC || !Canvas->SizeX || !Canvas->SizeY) return;
+    auto* Viewer=Cast<ARushController>(GetOwningPlayerController());
+    auto* PC=Cast<ARushController>(GetWorld()->GetFirstPlayerController());
+    if(!Viewer || !Canvas || !PC || !Canvas->SizeX || !Canvas->SizeY) return;
     PC->Buttons.Reset();
     if(PC->CleanShot) return;
     FOverlay U(Canvas,*PC);
     if(PC->MovieFrame()>=0 && PC->MovieFrame()<120) return;
+    const int Seat=Viewer->LocalSeat;
+    if(PC->Panel==EPanel::Lobby) { U.Lobby();return; }
+    if(PC->Game.local)
+    {
+        U.SplitStatus(Seat);
+        if(PC->Panel!=EPanel::Play) return;
+    }
     if(PC->Panel==EPanel::Title) { U.Title();return; }
     if(PC->Panel==EPanel::Display) { U.Display();return; }
     if(PC->Panel==EPanel::Guide) { U.Guide();return; }
@@ -466,7 +527,7 @@ void ARushHUD::DrawHUD()
     if(PC->Flash>0) U.Tab(U.X,U.Y,U.W,U.H,Paint(0xfff5c6,PC->Flash));
     if(PC->Game.phase!=Rush::Phase::Goal)
     {
-        auto& P=PC->Game.players[0];
+        auto& P=PC->Game.players[Seat];
         FVector Px=Project(FVector(P.p.x,P.p.y,FMath::Max(P.height+228,82.f)),false);
         double A=Px.X/U.S,B=Px.Y/U.S;
         const auto& Ball=PC->Game.ball;
@@ -482,11 +543,11 @@ void ARushHUD::DrawHUD()
             U.Dot(C.X,C.Y,24,Ink); U.Dot(C.X,C.Y,16,Lemon);
             U.Poly({C+V*42,C+V*24+Side*11,C+V*24-Side*11},Lemon);
         }
-        else if(P.down && !PC->Wide)
+        else if(P.down && !Viewer->Wide)
         {
             // Bracket the true projection, even if a defender crosses in front.
             FVector Eye; FRotator Direction;
-            PC->GetPlayerViewPoint(Eye,Direction);
+            Viewer->GetPlayerViewPoint(Eye,Direction);
             double Range=FVector::Distance(Eye,FVector(Ball.p.x,Ball.p.y,Ball.height));
             double R=FMath::Clamp(U.W*.51*Rush::Pearl/FMath::Max(Range,1.)+10.,22.,188.);
             for(int I=0;I<4;I++) {
@@ -494,18 +555,18 @@ void ARushHUD::DrawHUD()
                 U.Ring(BX,BY,R,3,Lemon,.13,I*.25+.06);
             }
         }
-        if(PC->Wide && Px.Z>0)
+        if(Viewer->Wide && Px.Z>0)
         {
             // A moving locator stays visible when the swimmer is small in the overhead view.
             U.Ring(A,B+10,26,3,White,.72,PC->Age*.42);
             U.Ring(A,B+10,31,2,Mint,.57,-PC->Age*.32);
         }
-        if((PC->Wide || P.riding) && Px.Z>0 && B>123 && (FMath::Abs(A-BX)>119 || FMath::Abs(B-22-BY)>114))
+        if((Viewer->Wide || P.riding) && Px.Z>0 && B>123 && (FMath::Abs(A-BX)>119 || FMath::Abs(B-22-BY)>114))
         {
             U.Plate(A,B-22,75,31,15,Mint,Sea); U.Text(TEXT("YOU"),A,B-23,18,Deep,true);
             U.Poly({{A-9,B-7},{A+9,B-7},{A,B+5}},Mint);
         }
     }
-    U.Score();
-    if(PC->Game.phase!=Rush::Phase::Goal) U.Controls();
+    U.Score(Seat,Viewer->Wide);
+    if(!PC->Game.local && PC->Game.phase!=Rush::Phase::Goal) U.Controls();
 }

@@ -38,7 +38,7 @@ async function launch(){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',event=>event.preventDefault())
   if(smoke){
-    setTimeout(()=>fail('Arena failed to start before the smoke test timeout'),210000).unref()
+    setTimeout(()=>fail('Arena failed to finish the smoke test before timeout'),255000).unref()
     win.webContents.on('render-process-gone',(_,info)=>fail(info.reason))
     win.webContents.on('console-message',(details)=>{
       if(details.level==='error')fail(details.message)
@@ -69,7 +69,7 @@ async function launch(){
       const pads=Array(6).fill(null)
       const connect=index=>pads[index]={index,id:'Test',connected:true,axes:[0,0],
         buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
-      const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))
+      const frame=()=>new Promise(r=>requestAnimationFrame(r))
       const press=async(i,key=0)=>{
         pads[i].buttons[key].pressed=true
         await frame()
