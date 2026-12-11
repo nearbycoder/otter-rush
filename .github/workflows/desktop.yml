@@ -47,7 +47,7 @@ jobs:
         include:
           - { runner: windows-2025, label: Windows-x64 }
           - { runner: macos-15, label: Mac-arm64 }
-          - { runner: macos-15-intel, label: Mac-x64 }
+          - { runner: macos-15, label: Mac-x64 }
           - { runner: ubuntu-24.04, label: Linux-x64 }
     runs-on: ${{ matrix.runner }}
     steps:
@@ -65,11 +65,17 @@ jobs:
       - run: npm --prefix Desktop ci
       - name: Package and run the offline kickoff test
         if: runner.os != 'Linux'
+        env:
+          OTTER_ARCH: ${{ matrix.label == 'Mac-arm64' && 'arm64' || 'x64' }}
         run: npm --prefix Desktop run package
-      - name: Package and test in a virtual display
+      - name: Build, install and test the Debian package in a virtual display
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm --prefix Desktop run package
+        run: |
+          Desktop/linux.sh
+          sudo apt-get install -y ./Saved/Archives/Otter-Rush-Linux-x64.deb
+          xvfb-run -a "/opt/otter-rush/Otter Rush" --test-arena
       - name: Archive game files
+        if: runner.os != 'Linux'
         shell: bash
         env:
           LABEL: ${{ matrix.label }}
@@ -81,7 +87,6 @@ jobs:
           case "$RUNNER_OS" in
             macOS) ditto -c -k --keepParent "Otter Rush-"*/"Otter Rush.app" "$archive.zip" ;;
             Windows) 7z a -tzip "$archive.zip" "Otter Rush-"* ;;
-            Linux) tar czf "$archive.tar.gz" "Otter Rush-"* ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

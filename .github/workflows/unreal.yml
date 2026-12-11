@@ -1,0 +1,51 @@
+name: Unreal Shipping builds
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Choose the installed Unreal runner
+        type: choice
+        options: [All, Mac, Win64, Linux]
+        default: All
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.choose.outputs.matrix }}
+    steps:
+      - id: choose
+        name: Select native toolchains
+        env:
+          TARGET: ${{ inputs.platform }}
+        run: |
+          jq -cn --arg t "$TARGET" '{include: [
+            {target:"Mac",os:"macOS"},
+            {target:"Win64",os:"Windows"},
+            {target:"Linux",os:"Linux"}
+          ] | map(select(.target == $t or $t == "All"))}' | sed 's/^/matrix=/' >> "$GITHUB_OUTPUT"
+
+  unreal:
+    name: Unreal ${{ matrix.target }}
+    needs: targets
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    runs-on: [self-hosted, "${{ matrix.os }}", ue-5.9]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, cook, package and verify
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} Tools/package-unreal.py --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Otter-Rush-UE-${{ matrix.target }}
+          path: Saved/Archives/Otter-Rush-UE-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

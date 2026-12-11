@@ -5,7 +5,8 @@ const {packager}=require('@electron/packager')
 const config=require('./package.json')
 const root=path.resolve(__dirname,'..'),work=path.join(root,'Saved/Desktop')
 const dir=path.join(work,'app'),out=path.join(work,'out')
-const {platform,arch}=process
+const platform=process.platform
+const arch=process.env.OTTER_ARCH||process.arch
 async function build(){
   fs.rmSync(dir,{recursive:true,force:true})
   fs.mkdirSync(path.join(dir,'static/images'),{recursive:true})

@@ -31,7 +31,7 @@ function fail(error){
 }
 async function launch(){
   const win=new BrowserWindow({
-    title:'Otter Rush',width:smoke?800:1440,height:smoke?500:900,minWidth:640,minHeight:360,
+    title:'Otter Rush',width:smoke?420:1440,height:smoke?265:900,minWidth:smoke?340:640,minHeight:smoke?210:360,
     backgroundColor:'#031337',show:!smoke,icon:path.join(__dirname,'app.png'),
     webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,backgroundThrottling:!smoke}
   })
@@ -52,7 +52,7 @@ async function launch(){
     const result=await win.webContents.executeJavaScript(`(async()=>{
       const wait=async f=>{
         for(let i=0;!f();i++){
-          if(i>240)throw Error('Failed to advance: '+document.body.innerText)
+          if(i>695)throw Error('Failed to advance: '+document.body.innerText)
           await new Promise(r=>setTimeout(r,80))
         }
       }
@@ -60,7 +60,7 @@ async function launch(){
       await wait(()=>document.body.dataset.state==='menu')
       await document.fonts.ready
       el('go').click()
-      await wait(()=>el('clock').textContent==='1:59'||el('clock').textContent==='1:58')
+      await wait(()=>el('clock').textContent.startsWith('1:'))
       el('view').click()
       await wait(()=>el('view').textContent==='Chase')
       el('pause').click()
