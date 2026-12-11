@@ -25,8 +25,8 @@ struct ChaseView
         Vec forward=axis(onGlass || exitStick.length()>.5f ? wallYaw : (wide?0:yaw));
         return forward*stick.x+forward.right()*stick.y;
     }
-    void update(const Match& game,bool wide,float dt,bool snap=false) {
-        const auto& p=game.players[0];
+    void update(const Match& game,bool wide,float dt,bool snap=false,int player=0) {
+        const auto& p=game.players[player];
         const auto& ball=game.ball;
         bool goal=game.phase==Phase::Goal, map=wide && !goal;
         auto ease=[=](float rate){return snap?1.f:1-std::exp(-dt*rate);};

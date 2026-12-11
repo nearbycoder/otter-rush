@@ -1,12 +1,15 @@
 {
   "name": "otter-rush",
   "productName": "Otter Rush",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Otter Rush — Glasswater Cup, offline WebGL edition",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "package": "node package.cjs"
   },
-  "devDependencies": { "electron": "45.7.0", "@electron/packager": "20.3.1" }
+  "devDependencies": {
+    "electron": "45.7.0",
+    "@electron/packager": "20.3.1"
+  }
 }

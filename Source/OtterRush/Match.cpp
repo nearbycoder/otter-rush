@@ -32,10 +32,11 @@ void Match::emit(Effect kind,Vec p,float z,int actor)
 {
     if(count<int(events.size())) events[count++]={kind,p,z,actor};
 }
-void Match::start(int level,unsigned randomSeed)
+void Match::start(int level,unsigned randomSeed,bool fourPlayers)
 {
     *this=Match{};
     difficulty=std::clamp(level,0,2);
+    local=fourPlayers;
     seed=randomSeed;
     kickoff();
 }
@@ -138,7 +139,7 @@ void Match::ride(int i,Input cmd)
         emit(Effect::Dash,a.p,a.height,i);
     }
     a.coast=std::abs(throttle)<.09f?a.coast+Step:0;
-    float maxPace=a.dash>0?3490.f:(i==0?2490.f:2040.f);
+    float maxPace=a.dash>0?3490.f:(human(i)?2490.f:2040.f);
     float wanted=throttle*maxPace;
     if(a.dash>0) wanted=a.pace<0?-maxPace:maxPace;
     a.pace=mix(a.pace,wanted,Step*(a.coast>0?2.1f:6.8f));
@@ -232,11 +233,11 @@ void Match::swim(int i,Input cmd)
         if(a.height>86) a.flip=.50f;
         emit(Effect::Dash,a.p,a.height,i);
     }
-    float speed=(i==0?1330.f:(i==1?1005.f:839.f+difficulty*140))*(a.down?1.43f:1.f);
+    float speed=(human(i)?1330.f:(i==1?1005.f:839.f+difficulty*140))*(a.down?1.43f:1.f);
     float traction=a.height>18?(stick.length()>.05f?3.1f:1.18f):(stick.length()>.05f?10.6f:3.3f);
     // A light sideways correction in flight, with less loss of forward momentum.
     // Keep the committed dash and all computer-controlled trajectories intact.
-    if(i==0 && a.height>18 && !a.down && !a.sinking && a.dash<=0 && stick.length()>.05f)
+    if(human(i) && a.height>18 && !a.down && !a.sinking && a.dash<=0 && stick.length()>.05f)
     {
         float cap=std::max(speed,a.v.length());
         Vec forward=a.v.unit();
@@ -272,7 +273,7 @@ void Match::swim(int i,Input cmd)
         float outward=a.v.dot(n);
         bool nearGoal=std::abs(a.p.y)<Mouth+40;
         bool wantsWall=stick.dot(n)>.28f || a.dash>0;
-        if(i!=0) wantsWall=ball.p.length()>Shore-125 && ball.height>177 && outward>186;
+        if(!human(i)) wantsWall=ball.p.length()>Shore-125 && ball.height>177 && outward>186;
         if(!nearGoal && wantsWall && outward>90 && !a.down && a.height<63 && !a.freeFall)
         {
             a.entry=a.meridian=n;
@@ -352,7 +353,7 @@ void Match::strike(int i)
         ball.rise=790; ball.spin=std::clamp(rebound.y,-.7f,.7f);
         a.v=a.v*.4f-ball.v.unit()*274;
         a.guard=0;a.hitDelay=.25f;a.surge=.95f;lastHit=i;
-        if(!i) {++touches;++blocks;}
+        if(human(i)) {++touches;++blocks;}
         emit(Effect::Block,ball.p,ball.height,i);
         return;
     }
@@ -374,7 +375,7 @@ void Match::strike(int i)
             ball.rise=a.height>850?-1320:485;
         }
         a.hitDelay=.28f; lastHit=i;
-        if(i==0) {++touches;++shots;}
+        if(human(i)) {++touches;++shots;}
         emit(Effect::Power,ball.p,ball.height,i);
         return;
     }
@@ -399,7 +400,7 @@ void Match::strike(int i)
     ball.rise=smash?-1080:liftVelocity(a,lifting,power,dz);
     ball.spin=std::clamp(n.x*a.face.y-n.y*a.face.x,-1.f,1.f)*1.6f;
     lastHit=i; a.hitDelay=.155f;
-    if(i==0) { ++touches; if(power) ++shots; }
+    if(human(i)) { ++touches; if(power) ++shots; }
     emit(smash?Effect::Smash:power?Effect::Power:Effect::Hit,ball.p,ball.height,i);
 }
 void Match::goal(int team)
@@ -475,6 +476,14 @@ void Match::walls()
 }
 void Match::tick(Input in,bool autopilot)
 {
+    advance({in},autopilot);
+}
+void Match::tickLocal(const std::array<Input,4>& controls)
+{
+    advance(controls,false);
+}
+void Match::advance(std::array<Input,4> moves,bool autopilot)
+{
     count=0;
     if(phase==Phase::Finished) return;
     if(phase==Phase::Ready)
@@ -496,7 +505,7 @@ void Match::tick(Input in,bool autopilot)
     }
     elapsed+=Step;
     decay(clock);
-    std::array<Input,4> moves{autopilot?bot(0):in,bot(1),bot(2),bot(3)};
+    if(!local) for(int i=autopilot?0:1;i<4;i++) moves[i]=bot(i);
     for(int i=0;i<4;i++) swim(i,moves[i]);
     resolvePairs();
     auto& b=ball;

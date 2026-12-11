@@ -108,23 +108,25 @@ export class Sound {
       this.sfx(2300,370,.32,.23,true)
       if(hit)this.sfx(820,1540,.16,.89,true)
       if(name==='post')this.say(6)
-      else if(!i&&hit)this.say(name==='block'?(game.blocks%2?20:27):name==='smash'?26:5)
+      else if((game.local||!i)&&hit)this.say(name==='block'?(game.blocks%2?20:27):name==='smash'?26:5)
     }else{
       this.sfx(name==='dash'?3300:1030,490,i===0?.37:.15,.51,true)
-      if(!i && name==='breach' && game.me.surge)this.say(28)
-      if(!i && name==='leap' && game.me.fall)this.say(29)
+      if((game.local||!i) && name==='breach' && game.players[i].surge)this.say(28)
+      if((game.local||!i) && name==='leap' && game.players[i].fall)this.say(29)
     }
   }
   update(game){
     if(!this.ctx)return
     const t=this.ctx.currentTime
     if(!this.repeat && t>this.nextAt)this.next()
-    if(this.down!==game.me.down){
-      this.down=game.me.down
+    const deep=game.local?game.players.every(p=>p.down):game.me.down
+    if(this.down!==deep){
+      this.down=deep
       this.tone.frequency.setTargetAtTime(this.down?640:17000,t,.07)
     }
-    if(game.me.ride&&game.me.z>940&&!this.riding){this.say(4);this.riding=true}
-    if(!game.me.ride)this.riding=false
+    const riding=game.local?game.players.some(p=>p.ride&&p.z>940):game.me.ride&&game.me.z>940
+    if(riding&&!this.riding)this.say(4)
+    this.riding=riding
     if(game.clock<=30 && this.lastClock>30)this.say(7)
     if(game.clock<=10 && this.lastClock>10)this.say(12)
     this.lastClock=game.clock

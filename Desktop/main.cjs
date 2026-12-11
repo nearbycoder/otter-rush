@@ -64,10 +64,38 @@ async function launch(){
       el('view').click()
       await wait(()=>el('view').textContent==='Chase')
       el('pause').click()
-      return [document.body.dataset.state,el('clock').textContent,el('pool').width]
+      const solo=[document.body.dataset.state,el('clock').textContent,el('pool').width]
+      el('leave').click()
+      const pads=Array(6).fill(null)
+      const connect=index=>pads[index]={index,id:'Test',connected:true,axes:[0,0],
+        buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+      const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))
+      const press=async(i,key=0)=>{
+        pads[i].buttons[key].pressed=true
+        await frame()
+        pads[i].buttons[key].pressed=false
+        await frame()
+      }
+      for(const i of [0,1,3,4])connect(i)
+      navigator.getGamepads=()=>pads
+      await press(1,2)
+      for(const i of [4,4,0,3])await press(i)
+      if(!el('go').hidden||document.querySelectorAll('#roster .ready').length!==3)throw Error('Invalid pad assignment')
+      await press(1)
+      await press(3,9)
+      await press(0,3)
+      if(el('panes').hidden||!el('panes').children[1].innerText.includes('WIDE'))throw Error('Split view failed')
+      pads[3]=null
+      await frame()
+      if(document.body.dataset.state!=='paused'||!el('go').hidden)throw Error('Disconnect did not pause')
+      connect(5)
+      await press(5)
+      await press(5,9)
+      if(document.body.dataset.state!=='playing')throw Error('Controller rejoin failed')
+      return solo
     })()`,true)
     if(result[0]!=='paused'||!result[2])throw Error('Unexpected match state '+result)
-    console.log('Verified offline launch, kickoff, view and pause',result)
+    console.log('Verified offline kickoff, pause, four controllers, camera switch and rejoin',result)
     app.exit(0)
   }
 }

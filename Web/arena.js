@@ -108,10 +108,12 @@ function particles(world){
 export async function arena(canvas,bytes) {
   const models=await unpack(bytes)
   const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,alpha:false,powerPreference:'high-performance'})
-  const scene=new T.Scene(), world=new T.Group(),camera=new T.PerspectiveCamera(61,1,9,23000)
+  const scene=new T.Scene(), world=new T.Group()
+  const cameras=Array.from({length:4},()=>new T.PerspectiveCamera(61,1,9,23000))
+  let active=1
   world.scale.y=-1
   scene.add(world)
-  camera.up.set(0,0,1)
+  for(const camera of cameras)camera.up.set(0,0,1)
   const m=materials(),u=m.uniforms
   u.cheer={value:0}
   const part=(name,material=m.skin,parent=world)=>{
@@ -161,14 +163,14 @@ export async function arena(canvas,bytes) {
   }
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight
-    camera.aspect=w/Math.max(1,h)
+    for(const camera of cameras)camera.aspect=w/Math.max(1,h)
     const ratio=Math.min(devicePixelRatio,Math.sqrt(limits[mode]/(w*h)))*quality
     const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
     if(canvas.width===width&&canvas.height===height)return
     renderer.setSize(width,height,false)
     // Setting either drawing-buffer dimension clears the canvas. Repaint even
     // when paused or when a frame-limited menu will skip the next animation tick.
-    if(time>0){camera.updateProjectionMatrix();renderer.render(scene,camera)}
+    if(time>0)renderViews()
   }
   size()
   new ResizeObserver(size).observe(canvas)
@@ -243,10 +245,27 @@ export async function arena(canvas,bytes) {
     if(a>0 && game.phase===1)orb.rotateOnWorldAxis(spin.normalize(),a)
     u.tracks.value[4].set(b.x,b.y,b.z-103)
     drops.show(dt)
-    const [x,y,z,yaw,tilt,roll,fov]=game.view(dt,snap)
-    const map=game.wide&&game.phase!==2
+    active=game.local?4:1
+    for(let i=0;i<active;i++)align(game,cameras[i],i,dt,snap,menu)
+    renderViews()
+    // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
+    if(dt>0 && !snap && !menu && mode===0){
+      mean+=dt;frames++
+      if(frames===50){
+        const last=quality
+        if(mean>1.28)quality=Math.max(.5,quality-.125)
+        else if(mean<.89)quality=Math.min(1,quality+.0625)
+        if(last!==quality)size()
+        frames=mean=0
+      }
+    }
+  }
+  function align(game,camera,i,dt,snap,menu){
+    const p=game.players[i]
+    const [x,y,z,yaw,tilt,roll,fov]=game.view(dt,snap||p.snap,i)
+    p.snap=false
+    const map=camera.userData.map=(game.local?p.wide:game.wide)&&game.phase!==2
     if(menu){
-      const p=game.me
       const narrow=camera.aspect<1
       const d=narrow?675:475
       camera.position.set(p.x+d,-p.y+115+19*Math.sin(time*.42),136)
@@ -260,28 +279,35 @@ export async function arena(canvas,bytes) {
       camera.fov=Math.min(map?130:90,v)
       if(map && camera.aspect<.55)camera.position.multiplyScalar(Math.min(1.65,.55/camera.aspect))
     }
-    camera.updateProjectionMatrix()
-    pool.material=camera.position.z< -3?m.under:m.water
-    pool.renderOrder=camera.position.z< -3?3:0
-    floor.visible=camera.position.z<20
-    glass.visible=roof.visible=!map
-    renderer.render(scene,camera)
-    // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
-    if(dt>0 && !snap && !menu && mode===0){
-      mean+=dt;frames++
-      if(frames===50){
-        const last=quality
-        if(mean>1.28)quality=Math.max(.5,quality-.125)
-        else if(mean<.89)quality=Math.min(1,quality+.0625)
-        if(last!==quality)size()
-        frames=mean=0
-      }
+  }
+  // Pose the shared arena once. Each scissor owns its depth clear and its
+  // own water surface, so a dive never changes another player's view.
+  function renderViews(){
+    const w=canvas.width,h=canvas.height,midX=w>>1,midY=h>>1
+    renderer.setScissorTest(active===4)
+    for(let i=0;i<active;i++){
+      const camera=cameras[i]
+      if(active===4){
+        const x=i%2?midX:0,y=i<2?midY:0
+        const width=i%2?w-midX:midX,height=i<2?h-midY:midY
+        renderer.setViewport(x,y,width,height)
+        renderer.setScissor(x,y,width,height)
+      }else renderer.setViewport(0,0,w,h)
+      camera.updateProjectionMatrix()
+      const under=camera.position.z< -3
+      pool.material=under?m.under:m.water
+      pool.renderOrder=under?3:0
+      floor.visible=camera.position.z<20
+      glass.visible=roof.visible=!camera.userData.map
+      renderer.render(scene,camera)
     }
   }
-  function project(x,y,z){
+  function project(x,y,z,i=0){
+    const camera=cameras[i],scale=active===4?.5:1
+    const w=canvas.clientWidth*scale,h=canvas.clientHeight*scale
     const pt=vector(x,-y,z).project(camera)
-    return {x:(pt.x+1)*.5*canvas.clientWidth,y:(1-pt.y)*.5*canvas.clientHeight,behind:pt.z>1,
-      radius:canvas.clientHeight*71.5/Math.tan(camera.fov*rad*.5)/vector(x,-y,z).distanceTo(camera.position)}
+    return {x:(pt.x+1)*.5*w,y:(1-pt.y)*.5*h,behind:pt.z>1,
+      radius:h*71.5/Math.tan(camera.fov*rad*.5)/vector(x,-y,z).distanceTo(camera.position)}
   }
   return {draw,event,project,resolution}
 }

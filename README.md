@@ -4,11 +4,19 @@
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
-**Single-player 2v2 aquatic soccer.** Play for Tide alongside an AI teammate against two Coral otters. Attack the orange net and protect the blue one. The first team to score five wins. Otherwise, the leader after two minutes wins, with sudden death for a tie.
+**2v2 aquatic soccer.** Play solo with a bot on Tide or play local split screen with four people. Attack the opposite color and protect your own net. The first team to score five wins. Otherwise, the leader after two minutes wins, with sudden death for a tie.
+
+## Four-player split screen
+
+1. Connect four gamepads to one computer. Select **4P Split Screen** or press **X** on the title screen.
+2. Press **A** once on each controller. The first two join Tide on the top row. The next two join Coral on the bottom row.
+3. Press **Menu / Start** to kick off. **Y** switches only your camera. **Menu / Start** pauses for everyone. Press **B** from pause to exit.
+
+If a pad disconnects, the match freezes. Press **A** on the reconnected pad or a replacement to take the vacant seat, then **Menu / Start** to resume. The score and clock stay intact. Button names use the Xbox layout.
 
 ## Play in a browser
 
-Open [the arena](https://nearbycoder.github.io/otter-rush/play/) in a WebGL 2 browser, choose Calm, Sport or Pro, then select **Play 2v2**. The match runs locally. No account or voice service is needed. The first play loads the music and announcer. On phones, turn the screen sideways for the largest view of the field. If you switch tabs, play pauses automatically.
+Open [the arena](https://nearbycoder.github.io/otter-rush/play/) in a WebGL 2 browser, choose Calm, Sport or Pro, then select **Play solo**. The match runs locally. No account or voice service is needed. The first play loads the music and announcer. On phones, turn the screen sideways for the largest view of the field. If you switch tabs, play pauses automatically.
 
 Use **Auto** on the menu or pause screen to cycle through Auto, 1080p, 1440p and 4K. These limits apply to the 3D drawing buffer up to the device's native resolution. Auto adapts to frame time, and the HUD stays at display resolution. Press F for fullscreen where supported. Browsers can also reserve Escape for leaving fullscreen, so P always pauses.
 

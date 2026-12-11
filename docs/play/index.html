@@ -7,13 +7,21 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
   <title>Play Otter Rush — Glasswater Cup</title>
   <link rel="icon" href="../images/crest.svg">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=3">
   <link rel="preload" as="font" href="../fonts/display.woff2" type="font/woff2" crossorigin>
-  <script defer src="rush.js"></script>
+  <script defer src="rush.js?v=3"></script>
 </head>
 <body data-state="loading">
   <canvas id="pool" aria-label="Otter Rush aquatic soccer arena"></canvas>
   <section id="hud" hidden aria-label="Match">
+    <div id="panes" hidden></div>
+    <template id="pane">
+      <div class="pane">
+        <div class="badge"></div>
+        <div class="charge"><span><b>Dash</b><i></i></span><span>Block<i></i></span></div>
+        <div class="arrow" hidden></div><div class="locator" hidden></div><div class="you" hidden></div>
+      </div>
+    </template>
     <div id="score"><span>Tide <b id="blue">0</b></span><time id="clock">2:00</time><span><b id="orange">0</b> Coral</span></div>
     <div id="message"><strong></strong><span></span></div>
     <div id="arrow"></div><div id="locator"></div><div id="you">YOU</div>
@@ -42,7 +50,12 @@
       <div id="difficulty" role="group" aria-label="Bot difficulty" hidden>
         <button aria-pressed="false">Calm</button><button aria-pressed="true">Sport</button><button aria-pressed="false">Pro</button>
       </div>
+      <div id="roster" aria-live="polite" hidden>
+        <div>P1 · Tide<b></b></div><div>P2 · Tide<b></b></div>
+        <div>P3 · Coral<b></b></div><div>P4 · Coral<b></b></div>
+      </div>
       <button id="go" class="primary" hidden>Play 2v2</button>
+      <button id="local" hidden><b>X</b> 4P Split Screen</button>
       <button id="leave" hidden>Main menu</button>
       <button id="guide" hidden>How to play</button>
       <a href="../" id="home">← Back to site</a>
@@ -58,7 +71,8 @@
   </div>
   <dialog>
     <h2>Own the dome</h2>
-    <p>Swim into the ball to shoot. You’re blue. Aim for the orange net. First to five wins, or lead at the two-minute whistle. A tie goes to sudden death.</p>
+    <p>Swim into the ball to shoot. Attack the opposite color. First to five wins, or lead at the two-minute whistle. A tie goes to sudden death.</p>
+    <p><b>Local 2v2</b> Choose 4P Split Screen or press X on the title screen. Press A on each of four controllers to join in order. Tide plays on top, Coral below. Press Menu to start.</p>
     <table>
       <thead><tr><th>Move</th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
       <tbody>

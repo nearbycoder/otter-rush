@@ -7,7 +7,8 @@ export async function loadMatch(bytes){
   const events=new Float32Array(api.memory.buffer,api.effects(),120)
   const frame=new Float32Array(api.memory.buffer,api.read(),148)
   const players=Array.from({length:4},()=>({}))
-  const game={players,me:players[0],ball:{}}
+  const pads=new Float32Array(api.memory.buffer,api.inputs(),16)
+  const game={players,me:players[0],ball:{},local:false,wide:false}
   function read(){
     api.read()
     ;[game.phase,game.timer,game.clock,game.ot,game.blue,game.orange,game.scorer,game.age,game.touches,
@@ -20,12 +21,31 @@ export async function loadMatch(bytes){
     })
     return game
   }
-  game.start=(level,seed)=>{api.start(level,seed);return read()}
-  game.wide=false
-  const camera=new Float32Array(api.memory.buffer,api.view(0,0,1),7)
-  game.view=(dt,snap=false)=>{api.view(dt,+game.wide,+snap);return camera}
+  game.start=(level,seed,local=false)=>{
+    game.local=local
+    pads.fill(0)
+    for(const p of players)p.wide=false
+    api.start(level,seed,+local)
+    return read()
+  }
+  const camera=new Float32Array(api.memory.buffer,api.view(0,0,1,0),7)
+  game.view=(dt,snap=false,i=0)=>{
+    api.view(dt,+(game.local?players[i].wide:game.wide),+snap,i)
+    return camera
+  }
   game.step=(x,y,keys,emit)=>{
-    const count=api.step(x,y,keys,+game.wide)
+    pads[0]=x;pads[1]=y;pads[2]=keys;pads[3]=+game.wide
+    step(emit)
+  }
+  game.stepLocal=(controllers,emit)=>{
+    for(let i=0;i<4;i++){
+      const pad=controllers[i]
+      pads[4*i]=pad.x;pads[4*i+1]=pad.y;pads[4*i+2]=pad.taps|(pad.dive?4:0);pads[4*i+3]=+players[i].wide
+    }
+    step(emit)
+  }
+  function step(emit){
+    const count=api.step()
     read()
     if(emit) for(let i=0;i<count*5;i+=5) emit(effects[events[i]],events[i+1],events[i+2],events[i+3],events[i+4])
   }

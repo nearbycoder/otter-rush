@@ -64,15 +64,18 @@ struct Match
     Phase phase=Phase::Ready;
     int score[2]{}, difficulty=1, lastHit=-1, scorer=-1, touches=0, shots=0, blocks=0;
     float clock=120, timer=0, elapsed=0;
-    bool overtime=false;
+    bool overtime=false, local=false;
     std::array<Event,24> events{};
     int count=0;
     unsigned seed=1;
-    void start(int level=1, unsigned randomSeed=1);
+    void start(int level=1, unsigned randomSeed=1, bool fourPlayers=false);
     void kickoff();
     void tick(Input in, bool autopilot=false);
+    void tickLocal(const std::array<Input,4>& controls);
     Input bot(int i) const;
 private:
+    void advance(std::array<Input,4> moves, bool autopilot);
+    bool human(int i) const {return local || i==0;}
     void emit(Effect e,Vec p={},float z=0,int i=-1);
     void swim(int i,Input cmd);
     void strike(int i);

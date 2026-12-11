@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {loadMatch} from './match.js'
+import {loadMatch,tick} from './match.js'
 const web=new URL('../docs/play/',import.meta.url)
 const bytes=file=>readFileSync(new URL(file,web))
 const wasm=bytes('match.wasm')
@@ -62,6 +62,25 @@ for(let level=0;level<3;level++){
   assert(goal&&g.blue!==g.orange)
   console.log('Finished WebAssembly match',level,g.blue,g.orange)
 }
+g.start(1,42,true)
+const pads=g.players.map(()=>({x:0,y:0,taps:0,dive:false}))
+const views=g.players.map((p,i)=>[...g.view(0,true,i)])
+assert.equal(new Set(views.map(v=>v[3])).size,4)
+for(let i=0;i<340;i++)g.stepLocal(pads)
+assert(g.players.every(p=>!p.vx&&!p.vy))
+pads[0].taps=8;pads[1].taps=2;pads[2].dive=true;pads[3].taps=1;pads[3].x=1
+g.stepLocal(pads)
+assert(g.me.block && g.players[1].vz>0 && g.players[2].down && g.players[3].dash && g.players[3].vx<0)
+for(const pad of pads)pad.taps=0
+g.players[1].wide=true
+for(let j=0;j<48;j++){
+  g.stepLocal(pads)
+  g.players.forEach((p,i)=>g.view(tick,false,i))
+}
+assert(g.view(0,false,2)[2]<0 && g.view(0,false,1)[2]>5000 && g.view(0,false,0)[2]>0)
+kickoff()
+assert(!g.local && g.players.every(p=>!p.wide))
+console.log('Verified four-player input and independent views')
 for(let i=0;i<8;i++)assert(bytes('beat'+i+'.bin').readUInt32LE()>48000*18)
 assert(bytes('calls.bin').length>100000)
 assert(bytes('reef.bin').length>500000)

@@ -6,6 +6,42 @@ using namespace Rush;
 int main()
 {
     Match m;
+    // Four empty pads leave all swimmers at their spawn. Each gets the same
+    // human swim speed, air steering and unassisted access to the glass.
+    for(int slot=0;slot<4;slot++)
+    {
+        m.start(0,42,true);
+        auto start=m.players;
+        std::array<Input,4> pads{};
+        for(int j=0;j<440;j++) m.tickLocal(pads);
+        for(int j=0;j<4;j++) assert((start[j].p-m.players[j].p).length()==0);
+        auto& p=m.players[slot];
+        ChaseView lens;
+        lens.update(m,false,0,true,slot);
+        auto move=lens.steer({1,0},false,true);
+        assert(move.dot((m.ball.p-p.p).unit())>.99f);
+        p.p={0,800}; pads[slot].move={0,1};
+        for(int j=0;j<80;j++) m.tickLocal(pads);
+        assert(p.v.y>1250);
+        for(int j=0;j<180;j++) m.tickLocal(pads);
+        assert(p.riding && p.pace>2050);
+        for(int j=0;j<4;j++) if(j!=slot) assert((start[j].p-m.players[j].p).length()==0);
+        p={};p.p={0,800};p.v={1060,0};p.height=350;p.rise=150;
+        pads[slot].move={0,.45f};
+        for(int j=0;j<18;j++) m.tickLocal(pads);
+        assert(p.v.y>295 && p.v.x>625);
+    }
+    m.start(1,42,true);
+    m.phase=Phase::Live;
+    m.ball.p={Line-1,0};m.ball.height=110;m.ball.v={800,0};
+    m.tickLocal({});
+    assert(m.score[0]==1 && m.phase==Phase::Goal);
+    while(m.phase!=Phase::Live) m.tickLocal({});
+    assert(m.local && m.score[0]==1);
+    m.score[1]=4;m.ball.p={1-Line,0};m.ball.height=110;m.ball.v={-800,0};
+    m.tickLocal({});
+    while(m.phase==Phase::Goal) m.tickLocal({});
+    assert(m.phase==Phase::Finished && m.score[1]==5);
     auto live=[&](){
         m.start();
         while(m.phase==Phase::Ready) m.tick({});

@@ -3,23 +3,34 @@
 using namespace Rush;
 namespace {
 Match game;
-ChaseView lens;
+std::array<ChaseView,4> lenses;
+float pads[4][4]; // forward, right, actions, wide
 float pose[7];
 constexpr int Stride=32, Header=20;
 float state[Header+4*Stride], events[24*5];
 }
 
 #define EXPOSE(name) extern "C" __attribute__((export_name(#name)))
-EXPOSE(start) void start(int level,unsigned seed) { game.start(level,seed); lens={}; }
-EXPOSE(view) float* view(float dt,int wide,int snap) {
-    lens.update(game,wide,dt,snap);
+EXPOSE(start) void start(int level,unsigned seed,int local) { game.start(level,seed,local); lenses={}; }
+EXPOSE(view) float* view(float dt,int wide,int snap,unsigned player) {
+    if(player>=4) return nullptr;
+    auto& lens=lenses[player];
+    lens.update(game,wide,dt,snap,player);
     pose[0]=lens.pos.x; pose[1]=lens.pos.y; pose[2]=lens.z;
     pose[3]=lens.yaw; pose[4]=lens.pitch; pose[5]=lens.roll; pose[6]=lens.fov;
     return pose;
 }
-EXPOSE(step) int step(float forward,float right,int actions,int wide) {
-    auto move=lens.steer({forward,right},wide,game.phase==Phase::Live);
-    game.tick({move,bool(actions&1),bool(actions&2),bool(actions&4),bool(actions&8)});
+EXPOSE(inputs) float* inputs() { return pads[0]; }
+EXPOSE(step) int step() {
+    std::array<Input,4> moves{};
+    for(int i=0;i<(game.local?4:1);i++) {
+        const auto* pad=pads[i];
+        auto move=lenses[i].steer({pad[0],pad[1]},pad[3]!=0,game.phase==Phase::Live);
+        int actions=int(pad[2]);
+        moves[i]={move,bool(actions&1),bool(actions&2),bool(actions&4),bool(actions&8)};
+    }
+    if(game.local) game.tickLocal(moves);
+    else game.tick(moves[0]);
     for(int j=0;j<game.count;j++) {
         auto& e=game.events[j];
         auto* p=&events[j*5];

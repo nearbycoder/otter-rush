@@ -1,3 +1,4 @@
+import {Gamepads} from './pads.js'
 import {arena} from './arena.js'
 import {loadMatch,tick} from './match.js'
 import {Sound,tracks} from './audio.js'
@@ -14,7 +15,17 @@ const get=async path=>{
 const message=$('message'),clock=$('clock'),banner=$('banner')
 const keys=new Set(),pointers=new Map()
 let game,model,state='loading',bank=0,previous=0,snap=true,padInput=false,level=1
-let held=0,taps=0,stick=null,axis=[0,0],padAxis=[0,0],padLast=[],padDive=false,alert='',ttl=0
+let held=0,taps=0,stick=null,axis=[0,0],padAxis=[0,0],solo=null,padDive=false,alert='',ttl=0
+const pads=new Gamepads()
+const panes=pads.seats.map((_,i)=>{
+  const pane=$('pane').content.firstElementChild.cloneNode(true)
+  const find=selector=>pane.querySelector(selector)
+  const badge=find('.badge'),you=find('.you')
+  you.textContent='P'+(i+1)
+  $('panes').append(pane)
+  return {badge,you,arrow:find('.arrow'),locator:find('.locator'),dashLabel:find('b'),
+    dash:find('span:first-child i'),block:find('span:last-child i')}
+})
 const sound=new Sound(get,refresh)
 function refresh(){
   $('sound').textContent=sound.muted?'Sound off':'Sound on'
@@ -22,45 +33,77 @@ function refresh(){
   $('repeat').setAttribute('aria-pressed',String(sound.repeat))
 }
 function clear(){
+  for(const pad of pads.devices.values())pad.taps=0
   keys.clear();mouseMask.last=0;held=taps=0;stick=null;axis=[0,0];padAxis=[0,0];pointers.clear()
   $('stick').removeAttribute('style');$('stick').firstElementChild.removeAttribute('style')
   buttons.forEach(el=>el.classList.remove('held'))
 }
 function change(to){
   state=to;body.dataset.state=to;clear()
-  const menu=to==='menu',play=to==='playing',done=to==='finished'
+  const menu=to==='menu',play=to==='playing',done=to==='finished',lobby=to==='lobby'
+  if(menu){
+    pads.seats.fill(null)
+    game.start(level,2);game.wide=false
+    snap=true
+  }
+  body.classList.toggle('split',game.local)
+  $('panes').hidden=!game.local
   $('hud').hidden=!play
   $('crest').hidden=!menu
   $('loading').hidden=true
-  $('go').hidden=false
+  $('local').hidden=!menu
+  $('go').hidden=lobby
   $('guide').hidden=false
   $('difficulty').hidden=!menu
   $('leave').hidden=menu
   $('home').hidden=desktop||!menu
   $('quit').hidden=!desktop||!menu
-  const title=menu?'Glasswater Cup':done?game.blue>game.orange?'Victory!':'Defeat':'Paused'
-  $('title').textContent=title
-  $('copy').textContent=done?(game.blue+' – '+game.orange+'   •   '+game.touches+' touches   •   '+game.shots+' power hits   •   '+game.blocks+' blocks'):
-    menu?'You’re blue. Team up with a bot and score five in the orange net.':'Tide  '+game.blue+'   –   '+game.orange+'  Coral'
-  $('go').textContent=to==='paused'?'Resume':done?'Rematch':'Play 2v2'
-  if(menu){
-    game.start(level,2);game.wide=false
-    snap=true
-  }
+  $('roster').hidden=true
+  const result=game.blue>game.orange?'Tide wins!':'Coral wins!'
+  $('title').textContent=menu?'Glasswater Cup':done?(game.local?result:game.blue>game.orange?'Victory!':'Defeat'):'Paused'
+  $('copy').textContent=menu?'Play solo with a bot on Tide or bring four controllers for local 2v2.':
+    'Tide  '+game.blue+'   –   '+game.orange+'  Coral'+(done?'   •   '+game.touches+' touches   •   '+game.shots+' power hits   •   '+game.blocks+' blocks':'')
+  $('go').textContent=to==='paused'?'Resume':done?'Rematch':'Play solo'
+  if(lobby||(!play&&game.local))roster()
   if(play)document.activeElement?.blur()
   if(menu && !sound.muted)sound.ctx?.resume()
   if(to==='paused')sound.ctx?.suspend()
   previous=performance.now()
+}
+function lobby(){
+  if(state==='menu'&&!help.open){sound.start();change('lobby')}
+}
+function roster(){
+  const joining=state==='lobby',ready=pads.ready
+  $('roster').hidden=!joining&&ready
+  $('go').hidden=!ready
+  if(joining||!ready){
+    label($('title'),joining?'Local 2v2':'Pad disconnected')
+    const count=pads.seats.filter(Boolean).length
+    label($('copy'),ready?'All four ready. Press Menu to play.':
+      count+'/4 ready · Press A on '+(joining?'each controller to join in order.':'a free controller to reclaim the open slot.'))
+    pads.seats.forEach((pad,i)=>{
+      const el=$('roster').children[i]
+      el.classList.toggle('ready',!!pad)
+      label(el.firstElementChild,pad?'Ready':joining?'Press A':'Reconnect')
+    })
+  }else{
+    label($('title'),state==='paused'?'Paused':game.blue>game.orange?'Tide wins!':'Coral wins!')
+    label($('copy'),'Tide  '+game.blue+'   –   '+game.orange+'  Coral   •   Menu to '+(state==='paused'?'resume':'replay')+'   •   B to exit')
+  }
+  if(joining)label($('go'),'Start match')
 }
 function choose(index){
   level=(index+3)%3
   modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===level)))
 }
 function play(){
-  if(help.open||!['menu','finished','paused'].includes(state))return
+  if(help.open||!['menu','lobby','finished','paused'].includes(state))return
+  const local=state==='lobby'||game.local
+  if(local&&!pads.ready)return
   sound.start()
   if(state!=='paused'){
-    game.start(level,crypto.getRandomValues(new Uint32Array(1))[0])
+    game.start(level,crypto.getRandomValues(new Uint32Array(1))[0],local)
     bank=ttl=0;snap=true
     sound.event(game,'count',-1)
   }
@@ -70,6 +113,7 @@ function pause(){
   if(state==='playing')change('paused')
 }
 function toggleView(){
+  if(game.local)return
   game.wide=!game.wide;snap=true
 }
 function touch(on=true){body.classList.toggle('touch',on)}
@@ -80,6 +124,7 @@ function toggleFull(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   else document.documentElement.requestFullscreen?.().catch(()=>{})
 }
+$('local').onclick=lobby
 $('go').onclick=play
 $('view').onclick=toggleView
 $('pause').onclick=pause
@@ -116,6 +161,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyN')return next()
   if(e.code==='KeyL')return toggleRepeat()
   if(state!=='playing'){
+    if(e.code==='Escape'&&state==='lobby'){e.preventDefault();change('menu');return}
     if(e.code==='Escape'&&state==='paused'){e.preventDefault();play()}
     if(e.code==='Enter'&&!e.target.closest('button,a')){e.preventDefault();play()}
     if(state==='menu'&&['ArrowLeft','ArrowRight'].includes(e.code)){
@@ -124,6 +170,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   e.preventDefault()
+  if(game.local){if(e.code==='Escape'||e.code==='KeyP')pause();return}
   keys.add(e.code)
   switch(e.code){
     case 'Escape':case 'KeyP':pause();break
@@ -148,6 +195,7 @@ function mouseMask(e){
   mouseMask.last=e.buttons
 }
 window.addEventListener('pointerdown',e=>{
+  if(game?.local)return
   const finger=e.pointerType!=='mouse'
   if(finger)touch()
   if(state!=='playing'||e.target.closest('.tool'))return
@@ -166,7 +214,7 @@ window.addEventListener('pointerdown',e=>{
   if(e.isTrusted)e.target.setPointerCapture(e.pointerId)
 })
 window.addEventListener('pointermove',e=>{
-  if(state!=='playing')return
+  if(state!=='playing'||game.local)return
   if(e.pointerType==='mouse' && e.buttons && !e.target.closest('.tool'))mouseMask(e)
   if(e.pointerId===stick?.id)updateStick(e)
 })
@@ -176,34 +224,61 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>
   if(stick?.id===e.pointerId){stick=null;axis=[0,0];$('stick').removeAttribute('style');$('stick').firstElementChild.removeAttribute('style')}
   for(const btn of buttons)if(![...pointers.values()].includes(+btn.dataset.action))btn.classList.remove('held')
 })
+window.addEventListener('gamepaddisconnected',e=>{
+  pads.remove(e.gamepad.index)
+  if(game?.local&&!pads.ready)pause()
+})
+function actions(p){
+  return ((p.edge(2)||p.edge(7))?1:0)|(p.edge(0)?2:0)|(p.edge(5)?8:0)
+}
 function pad(){
-  const device=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected)
+  const devices=pads.poll(navigator.getGamepads?.()||[])
   padAxis=[0,0];padDive=false
-  if(!device){if(padLast.length&&padInput)pause();padLast=[];return}
-  const b=device.buttons.map(q=>q.pressed||q.value>.4),edge=n=>b[n]&&!padLast[n]
-  const x=-device.axes[1],y=device.axes[0],d=Math.hypot(x,y)
-  if(d>.16){
-    const magnitude=Math.min(1,(d-.16)/.82)/d
-    padAxis=[x*magnitude,y*magnitude]
+  if(game.local&&!pads.ready&&state==='playing')return pause()
+  if(document.hidden)return
+  if(help.open){
+    if(devices.some(p=>p.edge(0)||p.edge(1)))help.close()
+    return
   }
-  if(d>.16||b.some(Boolean)){padInput=true;touch(false)}
-  if(help.open){if(edge(0)||edge(1))help.close()}
-  else if(state==='playing'){
-    if(edge(9))pause()
-    if(edge(2)||edge(7))taps|=1
-    if(edge(0))taps|=2
-    if(edge(5))taps|=8
-    if(edge(3))toggleView()
-    if(edge(15))next()
-    if(edge(4))toggleRepeat()
-    padDive=b[1]||b[6]
+  if(state==='lobby'||game.local){
+    if(state==='playing'){
+      if(pads.seats.some(p=>p.edge(9)))return pause()
+      pads.seats.forEach((pad,i)=>{
+        pad.taps|=actions(pad)
+        if(pad.edge(3)){
+          const p=game.players[i]
+          p.wide=!p.wide;p.snap=true
+        }
+      })
+    }else{
+      if(devices.some(p=>p.edge(1)))return change('menu')
+      const ready=pads.ready
+      for(const p of devices)if(p.edge(0))pads.join(p)
+      roster()
+      if(ready&&pads.seats.some(p=>p.edge(9)||p.edge(0)))play()
+    }
+    return
+  }
+  if(state==='menu'&&devices.some(p=>p.edge(2)))return lobby()
+  const p=devices[0]
+  if(state==='playing'&&solo&&solo!==p&&padInput)pause()
+  solo=p
+  if(!p)return
+  padAxis=[p.x,p.y]
+  if(p.x||p.y||p.down.some(Boolean)){padInput=true;touch(false)}
+  if(state==='playing'){
+    if(p.edge(9))return pause()
+    taps|=actions(p)
+    if(p.edge(3))toggleView()
+    if(p.edge(15))next()
+    if(p.edge(4))toggleRepeat()
+    padDive=p.dive
   }else{
-    if(state==='menu'){if(edge(14))choose(level-1);if(edge(15))choose(level+1)}
-    if(edge(1)&&state!=='menu')change('menu')
-    if(edge(3))help.showModal()
-    if(edge(0)||edge(9))play()
+    if(state==='menu'){if(p.edge(14))choose(level-1);if(p.edge(15))choose(level+1)}
+    if(p.edge(1)&&state!=='menu')return change('menu')
+    if(p.edge(3))help.showModal()
+    if(p.edge(0)||p.edge(9))play()
   }
-  padLast=b
 }
 function input(){
   const down=(a,b)=>keys.has(a)||keys.has(b)
@@ -213,7 +288,7 @@ function input(){
 }
 function effect(name,x,y,z,i){
   sound.event(game,name,i);model.event(name,x,y,z,i)
-  if(i===0 && (name==='block'||name==='smash'))tell(name==='block'?'Block!':'Air smash!')
+  if(!game.local && i===0 && (name==='block'||name==='smash'))tell(name==='block'?'Block!':'Air smash!')
 }
 function put(el,x,y){el.style.left=x+'px';el.style.top=y+'px'}
 function label(el,text){if(el.textContent!==text)el.textContent=text}
@@ -224,7 +299,18 @@ function hud(){
   label(clock,game.ot?'OT':Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
   const ready=game.phase===0,goal=game.phase===2
   label(message.firstElementChild,ready?String(Math.ceil(game.timer)):goal?game.scorer?'Coral scores!':'Tide scores!':game.age<.6?'Go!':'')
-  label(message.lastElementChild,ready?game.ot?'Sudden death':'Attack the orange net':'')
+  label(message.lastElementChild,ready?game.ot?'Sudden death':game.local?'Attack the opposite color':'Attack the orange net':'')
+  if(game.local){
+    game.players.forEach((p,i)=>{
+      const pane=panes[i],bonus=p.surge>0&&!p.dash
+      label(pane.badge,'P'+(i+1)+' · '+(i<2?'Tide':'Coral')+(p.wide?' / Wide':p.down?' / Dive':p.ride?' / Ride':''))
+      label(pane.dashLabel,bonus?'Surge':'Dash')
+      pane.dash.style.transform='scaleX('+(bonus?1:Math.max(0,1-p.cool/1.16))+')'
+      pane.block.style.transform='scaleX('+Math.max(0,1-p.blockCool/1.45)+')'
+      markers(p,b,i,p.wide,goal,pane.arrow,pane.locator,pane.you)
+    })
+    return
+  }
   const bonus=p.surge>0&&!p.dash
   label(banner,goal||ready?'':ttl>0?alert:p.ride?'Dome ride   •   '+(p.z/100).toFixed(1)+' m   •   Jump off':p.down?'Release dive to launch':bonus?'Surge ready':'')
   label($('view'),game.wide?'Chase':'Wide')
@@ -235,23 +321,28 @@ function hud(){
   buttons[3].classList.toggle('wait',!!p.blockCool)
   label(buttons[0],bonus?'Surge':'Dash')
   label($('mapping'),game.age>11?'':padInput?'Left stick  Swim     X  Dash     A  Jump     B  Dive     RB  Block':'WASD  Swim      Shift  Dash      Space  Jump      E  Dive      Q  Block')
-  const {x,y,radius,behind}=model.project(b.x,b.y,b.z)
-  const w=innerWidth,h=innerHeight
-  const off=behind||x<20||x>w-20||y<26||y>h-26||(y<75&&Math.abs(w/2-x)<190)
-  $('arrow').hidden=!off||goal
-  $('locator').hidden=off||goal||!p.down||game.wide
+  markers(p,b,0,game.wide,goal,$('arrow'),$('locator'),$('you'))
+}
+function markers(p,b,i,wide,goal,arrow,locator,you){
+  const scale=game.local?.5:1
+  const pad=game.local?35:90
+  const {x,y,radius,behind}=model.project(b.x,b.y,b.z,i)
+  const w=innerWidth*scale,h=innerHeight*scale
+  const off=behind||x<20||x>w-20||y<26||y>h-26||(!game.local&&y<75&&Math.abs(w/2-x)<190)
+  arrow.hidden=!off||goal
+  locator.hidden=off||goal||!p.down||wide
   if(off){
     const a=Math.atan2(y-h/2,x-w/2)+(behind?Math.PI:0)
     const d=Math.min((w/2-43)/Math.abs(Math.cos(a)),(h/2-48)/Math.abs(Math.sin(a)))
-    put($('arrow'),w/2+Math.cos(a)*d,Math.max(90,h/2+Math.sin(a)*d))
-    $('arrow').style.transform='translate(-50%,-50%) rotate('+a+'rad)'
+    put(arrow,w/2+Math.cos(a)*d,Math.max(pad,h/2+Math.sin(a)*d))
+    arrow.style.transform='translate(-50%,-50%) rotate('+a+'rad)'
   }else if(p.down){
-    put($('locator'),x,y)
-    $('locator').style.width=$('locator').style.height=2*Math.min(145,Math.max(18,radius+7))+'px'
+    put(locator,x,y)
+    locator.style.width=locator.style.height=2*Math.min(145,Math.max(18,radius+7))+'px'
   }
-  const user=model.project(p.x,p.y,p.z+190)
-  $('you').hidden=goal||(!game.wide&&!p.ride)||user.behind||user.y<90||(Math.abs(user.x-x)<48&&Math.abs(user.y-y)<64)
-  put($('you'),user.x,user.y)
+  const user=model.project(p.x,p.y,p.z+190,i)
+  you.hidden=goal||(!wide&&!p.ride)||user.behind||user.y<pad||(Math.abs(user.x-x)<48&&Math.abs(user.y-y)<64)
+  put(you,user.x,user.y)
 }
 let menuTime=0
 function frame(at){
@@ -263,15 +354,20 @@ function frame(at){
     bank+=elapsed;ttl-=elapsed
     while(bank>=tick){
       const live=game.phase===1
-      game.step(x,y,taps|actions,effect)
-      if(live)taps=0
+      if(game.local){
+        game.stepLocal(pads.seats,effect)
+        if(live)for(const pad of pads.seats)pad.taps=0
+      }else{
+        game.step(x,y,taps|actions,effect)
+        if(live)taps=0
+      }
       bank-=tick
       if(game.phase===3)break
     }
     sound.update(game)
     model.draw(game,elapsed,snap);snap=false;hud()
     if(game.phase===3){sound.say(game.blue>game.orange?9:10,true);change('finished')}
-  }else if(state==='menu'){
+  }else if(state==='menu'||state==='lobby'){
     menuTime+=elapsed
     if(menuTime>1/32||snap){
       model.draw(game,menuTime,snap,true)
@@ -294,7 +390,7 @@ async function boot(){
   pool.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
   pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
-  ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm').then(loadMatch)])
+  ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm?v=3').then(loadMatch)])
   model.resolution(pixelMode)
   change('menu')
   frame(performance.now())
