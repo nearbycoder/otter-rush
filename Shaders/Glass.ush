@@ -1,0 +1,26 @@
+// The outside of the roof vanishes for the overhead camera. The near surface stays clear.
+float rho=length(Pt.xy);
+float3 p=normalize(float3(Pt.xy,Pt.z-440));
+if(Pt.z<440) p=normalize(float3(normalize(Pt.xy)*(rho-2960),Pt.z-440));
+float3 v=normalize(Eye);
+float facing=dot(-p,v);
+float3 ray=reflect(-v,p);
+float fres=pow(1-saturate(facing),2.25);
+float glint=pow(saturate(dot(ray,normalize(float3(-.48,.51,-.72)))),52);
+float3 env=lerp(float3(.008,.045,.135),float3(.072,.208,.41),saturate(1-ray.z));
+float2 lonlat=float2(atan2(p.y,p.x)*2.54648,asin(clamp(p.z,-1.,1.))*4.35);
+float u=frac(lonlat.x+.5);
+float v2=frac(lonlat.y+.14);
+float streak=smoothstep(.88,.92,u)*(1-smoothstep(.92,.945,u))*smoothstep(.12,.24,v2)*(1-smoothstep(.76,.85,v2));
+float glow=pow(saturate(dot(-v,normalize(float3(.69,-.39,.56)))),19);
+float bank=1-smoothstep(170,580,Pt.z);
+float2 cells=lonlat*float2(2.5,2.2);
+float2 border=abs(frac(cells)-.5);
+float seam=smoothstep(.475,.495,max(border.x,border.y));
+float launch=1-smoothstep(5,15,abs(Pt.z-113));
+float b=1-smoothstep(4,10,abs(Pt.z-16));
+float glintLine=pow(saturate(1-abs(Pt.z-37)*.018),2);
+float glazing=.054+.17*fres+.15*glint+.085*streak+.105*glow+.38*bank;
+float markings=seam*.26+launch*.53+b*.6;
+AlphaOut=saturate(glazing+markings)*smoothstep(-.12,.05,facing);
+return lerp(env,float3(.032,.33,.56),bank)+glint*1.5+streak*.88+glow*.8+markings*1.34+float3(.06,.36,.43)*glintLine;

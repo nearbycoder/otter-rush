@@ -1,0 +1,76 @@
+// Directional wave interference. The same analytic swells displace the Blender surface.
+float2 p=Pt.xy;
+float t=Seconds,l=length(p);
+float2 q=p*.009;
+float2 warp=float2(sin(q.y*1.94+t*1.55+cos(q.x*.87-t)),cos(q.x*1.4-t*1.08+sin(q.y*1.61+t)));
+float2 u=q+warp*.29;
+float a=sin(u.x*1.17+u.y*.66+t*1.34)+sin(u.y*2.05-t*.9);
+float b=sin(u.x*6.9-u.y*3.4+t*1.62)*sin(u.y*4.35+t*2.09)+sin(u.y*4.52+u.x*3.02-t*2.36)*.52;
+float2 chop=float2(sin(u.x*12.2+u.y*3+t*2.4),cos(u.y*19.-u.x*5.-t*2.7));
+float2 fine=float2(sin(32*u.x+21*u.y+t*5),cos(18*u.x-36*u.y-t*4.2));
+float wave=a*.55+b*.46;
+float2 grad=warp*.066+float2(a,b)*.067+chop*.025+fine*.009;
+grad*=1-.34*smoothstep(1050,4100,length(Cam-Pt));
+float3 tracks[5]={Track0.rgb,Track1.rgb,Track2.rgb,Track3.rgb,Track4.rgb};
+float3 blue=float3(.006,.198,1.57),orange=float3(1.89,.133,.018);
+float3 side=lerp(blue,orange,smoothstep(-530,530,p.x));
+float shadow=0,foam=0,halo=0,orb=0;
+[unroll] for(int k=0;k<5;k++)
+{
+    float2 d=p-tracks[k].xy;
+    float z=tracks[k].z, r=length(d);
+    float contact=1-smoothstep(39,151,abs(z));
+    float body=k==4?122:86;
+    shadow=max(shadow,(1-smoothstep(28,body*1.65+abs(z)*.21,r))*(.11+contact*.8));
+    float pulse=sin((r-t*164)*.107+.53*b);
+    grad+=d/max(r,.01)*.21*pulse*(1-smoothstep(63,256,r))*contact;
+    float s=abs(r-body-a*5-b*7-chop.x*5);
+    foam=max(foam,contact*(1-smoothstep(1.5,14,s))*(.65+.3*chop.y));
+    foam+=.26*pow(saturate(pulse),12)*(1-smoothstep(body,body+138,r))*contact;
+    if(k==0 && z<275) halo=1-smoothstep(2,6,abs(r-140-.8*b));
+    if(k==4) orb=1-smoothstep(2,6,abs(r-155));
+}
+float3 n=normalize(float3(grad,1));
+float3 ray=reflect(-Eye,n);
+float edge=smoothstep(2010,3320,l+wave*77);
+float3 col=lerp(float3(.002,.114,.199),float3(.001,.039,.121),edge);
+col+=float3(.002,.025,.029)*(wave+chop.x*.28);
+float2 reef=q*.79+warp*.3+grad*.09;
+float cell=abs(sin(reef.x*2.3+t*.31)+cos(reef.y*2.62-t*.36)+.42*sin(reef.y*4.6+reef.x*3.12+t*.3));
+col+=float3(.002,.072,.089)*(pow(saturate(1-cell),7)+.27*pow(saturate(1-cell),2));
+float2 pitch=p+grad*22+warp*3;
+float ring=abs(length(pitch)-626);
+float mid=max(abs(pitch.x),626-length(pitch));
+float box=abs(length(float2(abs(pitch.x)-3360,pitch.y))-1070);
+float stripe=1-smoothstep(4,10,min(min(mid,ring),box));
+col=lerp(col,float3(.14,.8,.81),stripe*.34);
+col=lerp(col,side,.23*smoothstep(2460,3160,abs(pitch.x))*(1-smoothstep(550,854,abs(pitch.y))));
+col+=float3(.024,.35,.37)*smoothstep(2880,3080,l+a*12);
+col*=1-shadow*.84;
+// Intersect reflection rays with the arena wall and player volumes.
+float2 dir=normalize(ray.xy+.00001);
+float d0=dot(dir,p);
+float dist=sqrt(max(0.,d0*d0+3400.*3400.-dot(p,p)))-d0;
+float2 hit=p+dir*dist;
+float h=ray.z*dist/max(.09,length(ray.xy));
+float3 tint=lerp(blue,orange,smoothstep(-540,540,hit.x));
+float phi=atan2(hit.y,hit.x);
+float bulb=1-smoothstep(.23,.4,abs(frac(phi*10.186)-.5));
+float ribbon=exp2(-abs(h-175)*.011)+exp2(-abs(h-785)*.013);
+float spot=bulb*exp2(-abs(h-1380)*.006);
+float fres=pow(1-saturate(dot(Eye,n)),3.5);
+float3 reflection=tint*ribbon*.28+float3(.81,.97,1.29)*spot*1.35;
+reflection+=float3(.03,.23,.37)*smoothstep(1100,3800,h);
+reflection+=float3(.41,.67,.86)*pow(saturate(dot(ray,normalize(float3(.59,-.59,.47)))),93)*1.82;
+[unroll] for(int k=0;k<5;k++)
+{
+    float3 o=float3(tracks[k].xy-p,tracks[k].z+(k==4?113:75));
+    float along=dot(o,ray);
+    float spec=(1.-smoothstep(48.,k==4?148.:101.,length(o-ray*along)))*step(0.,along)*(1-smoothstep(330,1580,along));
+    reflection=lerp(reflection,k==4?float3(1,.64,.14):(k<2?blue:orange)*.48,spec*.72);
+}
+col+=reflection*(.20+.56*fres);
+col+=float3(.12,.42,.54)*smoothstep(.32,.59,grad.y+grad.x);
+col=lerp(col,float3(.58,1.2,1.47),saturate(foam));
+col=lerp(col,float3(.046,1.42,1.04),halo*.93);
+return lerp(col,float3(1.58,.91,.12),orb*.88);

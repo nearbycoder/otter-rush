@@ -1,0 +1,60 @@
+// Studio key, two banks of stadium lights, colored rim lights and reflected pool light.
+float3 c=pow(max(Dye.rgb,.001),2.2);
+float3 n=normalize(Norm), v=normalize(Eye);
+float3 r=reflect(-v,n);
+float f=Coords.x;
+float t=Seconds;
+float3 key=normalize(float3(-.62,-.36,.81));
+float3 back=normalize(float3(.52,.45,.67));
+float fres=pow(1-saturate(dot(n,v)),3.3);
+float up=n.z*.5+.5;
+float3 ice=float3(.14,.69,1.44),heat=float3(1.5,.31,.073);
+float3 flood=lerp(ice,heat,smoothstep(-.62,.62,r.x));
+float chrome=step(5.5,f)*(1-step(7.5,f));
+float gloss=saturate(1-abs(f-1))+chrome;
+float theta=atan2(r.y,r.x);
+float lattice=abs(frac(theta*2.54648)-.5);
+float lightbox=(1-smoothstep(.32,.38,lattice))*(1-smoothstep(.043,.075,abs(r.z-.39)));
+float panels=lightbox*(.64+.36*step(.27,frac(theta*39.7)))*(.57+.43*step(.23,frac(r.z*27)));
+float strip=1-smoothstep(.012,.025,abs(r.z-.065));
+float3 reflection=flood*(.48*strip+.055)+float3(.83,.92,1.22)*panels*2.6;
+reflection+=float3(.09,.20,.39)*smoothstep(.18,.61,r.z);
+reflection+=float3(.04,.52,.72)*pow(saturate(-r.z),2);
+float spec=pow(saturate(dot(r,key)),33)*2.7+pow(saturate(dot(r,back)),22)*2.1;
+float sheen=pow(saturate(dot(r,normalize(float3(.13,-.92,.38)))),73)*2.6;
+float3 light=lerp(float3(.105,.169,.28),float3(.36,.46,.64),up);
+light+=float3(1.14,1.05,.97)*smoothstep(-.33,.97,dot(n,key));
+light+=float3(.94,.30,.11)*pow(saturate(dot(n,back)),3);
+light+=float3(.15,.49,1.1)*pow(saturate(dot(n,normalize(float3(.24,-1,.28)))),3);
+float3 lit=c*light;
+lit+=reflection*(.024+gloss*.175+fres*.35);
+lit+=(spec*float3(1,.95,.85)+sheen*ice)*(.026+gloss*.32);
+lit+=fres*(lerp(ice,heat,smoothstep(-.14,.82,n.y))*(.26+.54*up)+c*.07);
+lit+=float3(.009,.082,.095)*pow(1-up,2.8);
+if(f>1.5 && f<2.5) lit=c*3.4+.008;
+if(f>2.5 && f<3.5) lit=c*(.21+.24*up)+ice*fres*.015;
+if(f>3.5 && f<4.5) lit=c*.37+float3(.006,.01,.036);
+if(f>4.5 && f<5.5) lit=lerp(float3(.015,.28,.55),float3(1.35,2.26,2.47),up)+spec*.4;
+if(f>5.5 && f<6.5)
+{
+    // Mirrored lenses with a blue-to-copper interference coating.
+    float low=smoothstep(-.55,.34,r.z);
+    float3 coat=c.r>.04?lerp(float3(.86,.035,.01),float3(.22,.043,.18),low):
+                         lerp(float3(.005,.47,.97),float3(.018,.029,.15),low);
+    lit=coat+reflection*.51+fres*ice*.8+spec*.49;
+}
+if(f>6.5 && f<7.5) lit=reflection*(.72+c)+spec*.38+fres*.24+c*.27;
+if(f>7.5 && f<8.5)
+{
+    float fur=frac(sin(dot(floor(Pt*1.6),float3(23.381,47.61,11.72)))*2835.35);
+    lit=lit*(.962+fur*.076)+reflection*.055+pow(saturate(dot(n,key)),26)*.057;
+}
+if(f>8.5 && f<9.5) lit=c*(.15+4.2*pow(saturate(sin(Pt.y*.24+Pt.x*.17+t*5.3)),6));
+if(f>9.5 && f<10.5) lit=c*11;
+if(f>10.5) lit=c*(1.36+sin(t*3+atan2(Pt.x,Pt.y)*21))*(.69+.31*sin(Pt.z*1.38));
+float wet=1-smoothstep(0.,59.,Pt.z);
+lit=lerp(lit,lit*float3(.3,.68,.85)+float3(.005,.085,.14),.78*wet);
+float dist=length(Cam-Pt);
+float seats=smoothstep(3540,3910,length(Pt.xy))*(1.-smoothstep(5680,6130,length(Pt.xy)));
+float fog=.25*seats*smoothstep(1670,5190,dist)+.17*smoothstep(3690,9670,dist);
+return lerp(lit,float3(.021,.046,.12),fog);

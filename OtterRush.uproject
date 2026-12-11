@@ -1,0 +1,18 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.9",
+    "Category": "Games",
+    "Description": "Otter Rush | Glasswater Cup",
+    "Modules": [
+        { "Name": "OtterRush", "Type": "Runtime", "LoadingPhase": "Default" },
+        { "Name": "ReefBake", "Type": "Editor", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "ModelingToolsEditorMode", "Enabled": false },
+        { "Name": "OpenXR", "Enabled": false },
+        { "Name": "AndroidFileServer", "Enabled": false },
+        { "Name": "SteamVR", "Enabled": false },
+        { "Name": "UdpMessaging", "Enabled": false },
+        { "Name": "TcpMessaging", "Enabled": false }
+    ]
+}

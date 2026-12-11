@@ -1,0 +1,17 @@
+.DS_Store
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/Mac/
+*.xcworkspace/
+*.xcodeproj/
+*.sln
+*.blend[0-9]*
+.vscode/
+.idea/
+__pycache__/
+.env
+.env.*
+*.key
+*.pem

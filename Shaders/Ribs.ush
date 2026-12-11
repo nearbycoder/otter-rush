@@ -1,0 +1,4 @@
+// The far side still frames the field. Only close or reverse-facing ribs fade away.
+float3 inwards = normalize(float3(-Pt.xy,440.-Pt.z));
+float room = smoothstep(420.,1240.,distance(Cam,Pt));
+AlphaOut=room*smoothstep(-.035,.24,dot(inwards,normalize(Eye)));

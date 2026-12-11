@@ -1,0 +1,213 @@
+#include "RushGame.h"
+#include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+
+void ARushController::RunCheck(float Dt)
+{
+    TestTime+=Dt;
+    auto Shot=[&](const FString& Name)
+    {
+        FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Checks")/(Name+TEXT(".png")));
+        FScreenshotRequest::RequestScreenshot(File,false,false);
+        ++CaptureIndex;
+    };
+    if(CaptureIndex==0 && TestTime>2.6) {CleanShot=true;Shot(TEXT("Poster"));}
+    if(CaptureIndex==1 && TestTime>3) {CleanShot=false;Shot(TEXT("Title"));CaptureIndex=16;}
+    if(CaptureIndex==16 && TestTime>3.7) {Act(2);CaptureIndex=2;}
+    if(CaptureIndex==2 && TestTime>4.3) Shot(TEXT("Guide"));
+    if(CaptureIndex==3 && TestTime>4.5) {Act(0);Act(3);++CaptureIndex;}
+    if(CaptureIndex==4 && Panel==EPanel::Display && TestTime>4.73) Shot(TEXT("Display"));
+    if(CaptureIndex==5 && Panel==EPanel::Display && TestTime>5) {ChooseDisplay(-1);CaptureIndex=3;Demo=true;StartRound();++CaptureIndex;}
+    if(CaptureIndex==4 && TestTime>5.19) {Shot(TEXT("Dome"));CaptureIndex=40;}
+    if(CaptureIndex==40 && TestTime>6.8) {Shot(TEXT("Start"));CaptureIndex=5;}
+    if(CaptureIndex==5 && TestTime>8.65) Shot(TEXT("Live"));
+    if(CaptureIndex==6 && TestTime>10.1) {Touch=TouchPreview=true;++CaptureIndex;}
+    if(CaptureIndex==7 && TestTime>10.9) Shot(TEXT("Touch"));
+    if(CaptureIndex==8 && TestTime>12) {Wide=true;Touch=TouchPreview=false;++CaptureIndex;}
+    if(CaptureIndex==9 && TestTime>13) Shot(TEXT("Wide"));
+    if(CaptureIndex==10 && TestTime>14) {Change(EPanel::Paused);++CaptureIndex;}
+    if(CaptureIndex==11 && TestTime>14.4) Shot(TEXT("Pause"));
+    if(CaptureIndex==12 && TestTime>15)
+    {
+        Act(0);Game.phase=Rush::Phase::Live;Game.ball={{3198,0},{910,0},117};
+        Game.score[0]=4;Wide=false;++CaptureIndex;
+    }
+    if(CaptureIndex==13 && TestTime>15.7) Shot(TEXT("Scored"));
+    if(CaptureIndex==14 && TestTime>18) Shot(TEXT("Final"));
+    if(TestTime>18.8)
+    {
+        UE_LOG(LogTemp,Display,TEXT("ReefCheck completed. Results=%d, score=%d-%d"),int(Panel==EPanel::Results),Game.score[0],Game.score[1]);
+        FPlatformMisc::RequestExit(false);
+    }
+}
+
+// Inject events at the player-controller boundary, including two independent touch contacts.
+void ARushController::RunInputTest()
+{
+    const FInputDeviceId Device=FInputDeviceId::CreateFromInternalId(0);
+    auto Key=[&](FKey K,EInputEvent E=IE_Pressed,float V=1.f)
+    {
+        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,Device,K,E,E==IE_Released?0:V,false,FPlatformTime::Cycles64()));
+    };
+    auto Contact=[&](int I,ETouchType::Type Kind,float X,float Y)
+    {
+        InputTouch(FTouchId(Device,ETouchIndex::Type(I)),Kind,FVector2D(X*Scale,Y*Scale),1,FPlatformTime::Cycles64());
+    };
+    auto Test=[&](bool Pass,const TCHAR* What)
+    {
+        if(!Pass) ++Failures;
+        UE_LOG(LogTemp,Display,TEXT("ReefControls %s | %s"),Pass?TEXT("PASS"):TEXT("FAIL"),What);
+    };
+    switch(++TestFrame)
+    {
+        case 21: Test(SoundReady,TEXT("all eight loops and 15 calls loaded"));Key(EKeys::N);break;
+        case 23: Test(Song==1,TEXT("skip music"));Key(EKeys::N,IE_Released);Key(EKeys::L);break;
+        case 25: Test(Repeat,TEXT("repeat music"));Key(EKeys::L,IE_Released);break;
+        case 32: Key(EKeys::Down); break;
+        case 34: Test(Choice==1,TEXT("menu down")); Key(EKeys::Down,IE_Released);Key(EKeys::Up); break;
+        case 36: Key(EKeys::Up,IE_Released);Key(EKeys::Enter); break;
+        case 38:
+            Test(Panel==EPanel::Play,TEXT("keyboard start"));
+            Key(EKeys::Enter,IE_Released);
+            if(Panel!=EPanel::Play) StartRound();
+            Game.phase=Rush::Phase::Live;
+            Key(EKeys::W); break;
+        case 55:
+            Test(Game.players[0].v.x>350,TEXT("swim"));
+            Key(EKeys::W,IE_Released);Key(EKeys::LeftMouseButton);break;
+        case 59:
+            Test(Game.players[0].dash>0,TEXT("mouse dash"));Key(EKeys::LeftMouseButton,IE_Released);break;
+        case 66: Key(EKeys::Gamepad_RightShoulder);break;
+        case 70: Test(Game.players[0].guard>0,TEXT("controller block"));Key(EKeys::Gamepad_RightShoulder,IE_Released);break;
+        case 80: Key(EKeys::Gamepad_FaceButton_Bottom); break;
+        case 89:
+            Test(Game.players[0].height>45,TEXT("controller jump"));Key(EKeys::Gamepad_FaceButton_Bottom,IE_Released);
+            Key(EKeys::Gamepad_FaceButton_Top);break;
+        case 91: Test(Wide,TEXT("controller camera"));Key(EKeys::Gamepad_FaceButton_Top,IE_Released);break;
+        case 135: Key(EKeys::Gamepad_FaceButton_Right);break;
+        case 151:
+            Test(Game.players[0].down,TEXT("controller dive"));Key(EKeys::Gamepad_FaceButton_Right,IE_Released);break;
+        case 160: Test(Game.players[0].breach>0,TEXT("dive release"));Key(EKeys::P);break;
+        case 163: Test(Panel==EPanel::Paused,TEXT("pause"));Key(EKeys::P,IE_Released);Key(EKeys::Gamepad_Special_Right);break;
+        case 166: Test(Panel==EPanel::Play,TEXT("controller resume"));Key(EKeys::Gamepad_Special_Right,IE_Released);break;
+        case 215: Contact(0,ETouchType::Began,185,Height-175);break;
+        case 218: Contact(0,ETouchType::Moved,260,Height-175);break;
+        case 225:
+            Test(Stick.X>.6 && Latched.move.y>.6,TEXT("touch swim"));
+            Contact(1,ETouchType::Began,Width-138,Height-142);break;
+        case 227:
+            Test(Game.players[0].dash>0 && Finger==0,TEXT("two-finger dash"));
+            Contact(1,ETouchType::Ended,Width-138,Height-142);Contact(0,ETouchType::Ended,260,Height-175);break;
+        case 230: Contact(0,ETouchType::Began,Width-119,70);break;
+        case 233:
+            Test(Panel==EPanel::Paused,TEXT("touch pause"));
+            Contact(0,ETouchType::Ended,Width-119,70);
+            Act(4); break;
+        case 236:
+            Test(Panel==EPanel::Display,TEXT("pause to display"));
+            ChooseDisplay(1);break;
+        case 242:
+            Test(ConfirmTime>0 && Selected==1,TEXT("resolution confirmation"));
+            ConfirmTime=.01f;break;
+        case 248:
+            Test(ConfirmTime==0 && Panel==EPanel::Paused && Selected==0,TEXT("timed display rollback"));
+            UE_LOG(LogTemp,Display,TEXT("ReefControls done | %d failures"),Failures);
+            FPlatformMisc::RequestExit(false);break;
+    }
+}
+void ARushController::RunRideTest(float Dt)
+{
+    TestTime+=Dt;
+    auto& A=Game.players[0];
+    if(++TestFrame==75)
+    {
+        StartRound(); Intro=0; Game.phase=Rush::Phase::Live;
+        A.p={0,2350}; A.face={0,1};
+        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::D,IE_Pressed,FPlatformTime::Cycles64()));
+    }
+    if(TestFrame>75) Game.ball={{0,-1200},{},116,0};
+    if(TestFrame==128 || TestFrame==159 || TestFrame==215 || TestFrame==316 || TestFrame==397 || TestFrame==501)
+    {
+        FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Checks")/FString::Printf(TEXT("Ride%d.png"),TestFrame));
+        FScreenshotRequest::RequestScreenshot(File,false,false);
+        UE_LOG(LogTemp,Display,TEXT("Ride %d active=%d : y=%.0f z=%.0f progress=%.0f"),TestFrame,A.riding,A.p.y,A.height,A.travel);
+    }
+    if(TestFrame==530) FPlatformMisc::RequestExit(false);
+}
+
+// Offline capture from the same game viewport, using the fixed-step match and the live mixer.
+// First show a seeded bot match. A second kickoff demonstrates a held right input on the rim.
+bool ARushController::FilmFrame()
+{
+    ++TestFrame;
+    if(TestFrame==1) { StartRound(); Intro=0; }
+    if(TestFrame<60) return true;
+    if(TestFrame==60)
+    {
+        Frames.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/TEXT("Rush.bgra"))));
+        Track.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/TEXT("Rush.pcm"))));
+        if(!Frames || !Track) {FPlatformMisc::RequestExit(false);return false;}
+        Grab=UGameViewportClient::OnScreenshotCaptured().AddLambda([this](int32 W,int32 H,const TArray<FColor>& Pixels)
+        {
+            if(W!=2560 || H!=1440 || Pixels.Num()!=W*H || !Frames) return;
+            Frames->Serialize(const_cast<FColor*>(Pixels.GetData()),Pixels.Num()*sizeof(FColor));
+            if(++CaptureIndex%240==0) UE_LOG(LogTemp,Display,TEXT("Filmed %d frames"),CaptureIndex);
+        });
+    }
+    if(TestFrame==180 || TestFrame==2220)
+    {
+        Game.start(); Demo=false; Wide=false; Change(EPanel::Title);
+        if(TestFrame==2220) Call(14,true);
+        Age=2.52f; Flash=0;
+    }
+    if(TestFrame==300)
+    {
+        StartRound(); Game.start(1,6); Demo=true;
+    }
+    if(TestFrame==1020)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Film match | %d-%d | %d touches"),Game.score[0],Game.score[1],Game.touches);
+        // Isolate a shot aimed just outside passive reach at the blue goal.
+        StartRound(); Game.start(); Intro=0; Demo=false; Game.phase=Rush::Phase::Live;
+        Game.players[0].p={-2830,-95}; Game.players[0].face={1,0};
+        Game.ball={{-475,228},{-2020,-54},148,320};
+        Game.players[1].p={-800,-1240};Game.players[2].p={-55,318};Game.players[3].p={1200,-280};
+    }
+    if(TestFrame==1200)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Trailer block | %d saves | %d conceded"),Game.blocks,Game.score[1]);
+        StartRound(); Game.start(); Intro=0; Game.phase=Rush::Phase::Live;
+        Game.players[0].p={720,-98}; Game.players[0].face={1,0};
+        Game.ball={{2070,0},{-144,0},362,783};
+        Game.players[2].p={-730,920};Game.players[3].p={-950,-1010};
+    }
+    if(TestFrame==1380)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Trailer aerial | %d shots | %d goals"),Game.shots,Game.score[0]);
+        StartRound(); Game.start(1,1); Intro=0; Demo=false;
+        Game.phase=Rush::Phase::Live;
+        Game.players[0].p={0,2350}; Game.players[0].face={0,1};
+    }
+    if(TestFrame==1860)
+    {
+        StartRound(); Game.start(1,2870); Intro=0; Demo=true; Wide=true;
+        Game.phase=Rush::Phase::Live;
+    }
+    if(TestFrame==1980) Wide=false;
+    if(TestFrame>=2400)
+    {
+        CloseFilm();
+        UE_LOG(LogTemp,Display,TEXT("Film complete | %d frames"),CaptureIndex);
+        FPlatformMisc::RequestExit(false);
+        return false;
+    }
+    FScreenshotRequest::RequestScreenshot(TEXT("Gameplay"),false,false);
+    return true;
+}
+void ARushController::CloseFilm()
+{
+    if(Grab.IsValid()) UGameViewportClient::OnScreenshotCaptured().Remove(Grab);
+    Grab.Reset(); Frames.Reset(); Track.Reset();
+}

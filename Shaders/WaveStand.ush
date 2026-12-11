@@ -1,0 +1,12 @@
+float a=atan2(SurfacePt.y,SurfacePt.x);
+float wave=pow(saturate(.5+.5*cos(a*4-ClockTime*2.2)),9);
+float pulse=sin(ClockTime*5+SurfacePt.x*.006+SurfacePt.y*.009);
+float z=wave*24+(pulse+1)*(3+Reaction*21);
+float sway=sin(a*24+ClockTime*3)*(3.5+Reaction*5);
+if(Layer.x>=16)
+{
+    float weight=saturate((Layer.x-16)*2.);
+    z+=weight*9*cos(ClockTime*9.+weight*4.);
+    sway+=weight*29*sin(ClockTime*8.+weight*4.);
+}
+return float3(sway*.61,sway*.7,z);

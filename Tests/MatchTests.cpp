@@ -1,0 +1,115 @@
+#include "Match.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace Rush;
+int main()
+{
+    Match m;
+    auto live=[&](){
+        m.start();
+        while(m.phase==Phase::Ready) m.tick({});
+        assert(m.phase==Phase::Live);
+    };
+    live();
+    auto& me=m.players[0];
+    const auto spawn=me.p;
+    for(int frame=0;frame<25;frame++) m.tick({{1,0},true});
+    assert(me.p.x>spawn.x+400 && me.cooldown>.9f);
+    live();
+    m.tick({{},false,true});
+    for(int frame=0;frame<30;frame++) m.tick({});
+    assert(me.height>119);
+    live();
+    for(int frame=0;frame<55;frame++) m.tick({{0,1},false,false,true});
+    assert(me.height<-130);
+    for(int frame=0;frame<45;frame++) m.tick({});
+    assert(me.height>25 && me.breach>0);
+    live();
+    m.ball={{3199,0},{810,0},82};
+    m.tick({}); assert(m.score[0]==1 && m.phase==Phase::Goal);
+    live();
+    m.ball={{3290,0},{1140,0},645};
+    m.tick({}); assert(m.score[0]==0 && m.ball.v.x<0);
+    live();
+    m.clock=.001f;
+    m.tick({}); assert(m.overtime && m.phase==Phase::Ready);
+    while(m.phase==Phase::Ready) m.tick({});
+    m.ball={{-3198,0},{-960,0},95};
+    m.tick({}); while(m.phase==Phase::Goal) m.tick({});
+    assert(m.phase==Phase::Finished && m.score[1]==1);
+    // Traverse the side wall, crown and opposite ramp without a camera trick or a teleport.
+    live();
+    me.p={0,Shore-120}; me.face={0,1};
+    float peak=0; bool leftWater=false;
+    for(int j=0;j<120*8;j++)
+    {
+        m.ball={{0,1200},{},106}; Vec last=me.p; float z=me.height;
+        m.tick({{0,1}});
+        assert((me.p-last).length()<30 && std::abs(me.height-z)<30);
+        peak=std::max(peak,me.height);
+        if(me.riding) leftWater=true;
+        else if(leftWater) break;
+    }
+    assert(peak>Radius+BankHeight-1 && !me.riding && me.p.y<-Shore+20);
+    live();
+    me.p={0,Shore-45}; me.face={0,1};
+    for(int j=0;j<138;j++) m.tick({{0,1}});
+    assert(me.riding && me.height>600);
+    m.tick({{0,1},false,true});
+    assert(!me.riding && me.v.y<0);
+    for(int j=0;j<300;j++) m.tick({});
+    assert(me.height==0 && !me.riding);
+    live();
+    m.ball={{0,Shore-120},{0,2720},Pearl*.72f};
+    peak=0;
+    for(int j=0;j<146;j++)
+    {
+        m.tick({}); peak=std::max(peak,m.ball.height);
+    }
+    assert(peak>645);
+    // This shot passes just outside passive body contact. The block must be timed.
+    for(int mode=0;mode<3;mode++)
+    {
+        m.start();m.phase=Phase::Live;
+        me.p={-2830,-95};me.face={1,0};
+        m.ball={{-475,228},{-2020,-54},148,320};
+        m.players[1].p={-800,-1240};m.players[2].p={-55,318};m.players[3].p={1200,-280};
+        for(int i=0;i<206;i++)
+        {
+            Input cmd;cmd.block=(mode==1 && i==120)||(mode==2 && i==25);
+            m.tick(cmd);
+            if(mode==1 && i==150) assert(m.ball.v.x>1600 && me.guardDelay>0);
+        }
+        assert(m.blocks==(mode==1) && m.score[1]==(mode!=1));
+    }
+    m.start();m.phase=Phase::Live;me.p={720,-98};me.face={1,0};
+    m.ball={{2070,0},{-144,0},362,783};m.players[2].p={-730,920};m.players[3].p={-950,-1010};
+    bool smashed=false;
+    for(int i=0;i<169;i++)
+    {
+        m.tick({{1,0},i==98,i==46});
+        for(int j=0;j<m.count;j++) if(m.events[j].kind==Effect::Smash)
+        {smashed=true;assert(m.ball.rise<0 && me.flip>0);}
+    }
+    assert(smashed && m.shots==1 && m.score[0]==1);
+    for(int difficulty=0;difficulty<3;difficulty++)
+    {
+        int matches=0,goals=0,us=0,them=0,totalTime=0;
+        for(unsigned seed=1;seed<=50;seed++)
+        {
+            m.start(difficulty,seed);
+            for(int frame=0;frame<120*300 && m.phase!=Phase::Finished;frame++)
+            {
+                m.tick({},true);
+                for(auto& a:m.players) assert(a.p.length()<=Radius+1 && std::abs(a.height)<4100);
+                assert(m.ball.p.length()<3600 && m.ball.height<3950);
+            }
+            matches+=m.phase==Phase::Finished;
+            us+=m.score[0]; them+=m.score[1]; goals+=m.score[0]+m.score[1];
+            totalTime+=int(m.elapsed);
+        }
+        std::printf("Level %d: %d finished, %d-%d, %.1f seconds per goal\n",difficulty,matches,us,them,double(totalTime)/std::max(goals,1));
+        assert(matches==50);
+    }
+}

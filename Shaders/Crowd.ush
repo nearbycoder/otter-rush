@@ -1,0 +1,13 @@
+float3 c=pow(max(Dye.rgb,.001),2.2);
+float3 n=normalize(Norm);
+float3 d=normalize(float3(-Pt.xy,1700.));
+float phi=atan2(Pt.y,Pt.x);
+float sweep=pow(saturate(.5+.5*cos(5*phi-Seconds*1.14)),9.);
+float highlight=pow(1-saturate(dot(n,normalize(Eye))),3.);
+float wash=.25+.52*sweep+.63*Cheer;
+float3 color=c*(wash*(.24+.96*saturate(dot(n,d))))*float3(.82,.97,1.19);
+color+=highlight*float3(.032,.055,.112)+.028*float3(.26,.45,1.1);
+if(Coords.x>13 && Coords.x<15) color=c*(2.3+3*Cheer+sin(Pt.x+Pt.y+Seconds*4));
+if(Coords.x>=15) color=c*.87;
+float depth=smoothstep(450.,7600.,length(Cam-Pt));
+return lerp(color,float3(.016,.029,.088),depth*.30);

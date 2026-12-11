@@ -1,0 +1,155 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/HUD.h"
+#include "Match.h"
+#include "RushGame.generated.h"
+
+class ACameraActor;
+class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UAudioComponent;
+class USoundWaveProcedural;
+
+enum class EPanel { Title, Guide, Play, Paused, Results, Display };
+struct FRushParticle
+{
+    FVector Position, Velocity;
+    float Age, Life, Radius;
+    int Type;
+};
+struct FRushRig
+{
+    UStaticMeshComponent *Body=nullptr,*Left=nullptr,*Right=nullptr,*Tail=nullptr;
+    UStaticMeshComponent *Head=nullptr,*FootL=nullptr,*FootR=nullptr;
+    float Heading=0,Stroke=0,Lean=0;
+    FQuat Rotation=FQuat::Identity;
+};
+struct FStadiumPart
+{
+    UStaticMeshComponent* Mesh;
+    FTransform Placement;
+};
+struct FHotspot
+{
+    FVector2D Center, Half;
+    int Index;
+    bool Has(FVector2D P) const { return FMath::Abs(P.X-Center.X)<Half.X && FMath::Abs(P.Y-Center.Y)<Half.Y; }
+};
+
+UCLASS()
+class ARushGameMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ARushGameMode();
+};
+
+UCLASS()
+class ARushController : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    ARushController();
+    virtual void BeginPlay() override;
+    virtual void PlayerTick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    UPROPERTY() TObjectPtr<UTexture2D> Wordmark;
+    Rush::Match Game;
+    EPanel Panel=EPanel::Title;
+    int Choice=0, Level=1, Selected=0;
+    int Song=0;
+    bool Repeat=false, CleanShot=false;
+    float ConfirmTime=0,Highlight=0;
+    bool IsSave=false;
+    int MovieFrame() const { return Filming ? TestFrame-60 : -1; }
+    bool Riding() const { return Game.players[0].riding; }
+    bool Touch=false, Pad=false, Wide=false, Muted=false;
+    float Age=0, PanelAge=0, Flash=0;
+    FVector2D StickCenter=FVector2D::ZeroVector,Stick=FVector2D::ZeroVector;
+    int Finger=-1;
+    TArray<FHotspot> Buttons;
+    static constexpr float BaseW=1600, BaseH=900;
+    float Width=BaseW, Height=BaseH, Scale=1;
+    bool Pressed(int Index) const;
+private:
+    UPROPERTY() TObjectPtr<ACameraActor> RigCamera;
+    UPROPERTY() TObjectPtr<AActor> Stage;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Water;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Finish;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Crowd;
+    int Spectators=0,PreviousSize=0;
+    EPanel PreviousMenu=EPanel::Title;
+    EWindowMode::Type OriginalMode=EWindowMode::Windowed;
+    FIntPoint OriginalSize{};
+    void FillStand(UStaticMeshComponent* Seats,int Team,int Sector);
+    void ChooseDisplay(int Index);
+    void LoadPreferences();
+    void SavePreferences();
+    UPROPERTY() TObjectPtr<UAudioComponent> Audio;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> Stream;
+    TMap<FString,UStaticMesh*> Shapes;
+    UStaticMeshComponent *Ball=nullptr,*Roof=nullptr,*Goals[2]{};
+    UInstancedStaticMeshComponent* Fx[6]{};
+    FRushRig Otters[4]{};
+    TArray<FStadiumPart> FixedStadium;
+    TArray<FRushParticle> Particles;
+    FRandomStream Rand{413};
+    FQuat Spin=FQuat::Identity;
+    float Bank=0, Shake=0, TrailTime=0, Intro=0, RippleDelay=0;
+    bool Snap=true, Demo=false, Verify=false, TouchPreview=false, InputTest=false, RideTest=false;
+    int CaptureIndex=0, TouchIds[10]{};
+    float TestTime=0;
+    FVector2D LastMouse=FVector2D(-100,-100);
+    FVector Focus=FVector::ZeroVector;
+    float CameraDistance=0, CameraPitch=0;
+    Rush::Input Latched{};
+    EPanel BeforeGuide=EPanel::Title;
+    UStaticMesh* Shape(const FString& Name);
+    UStaticMeshComponent* Part(const FString& Name,USceneComponent* Parent=nullptr);
+    void BuildStage();
+    void Pose(float Dt);
+    void UpdateLens(float Dt);
+    void Change(EPanel Next);
+    void Act(int Index);
+    void StartRound();
+    void ReadControls();
+    void Receive(const Rush::Event& Event);
+    void Splash(FVector Position,float Power,int Count);
+    void ParticlesTick(float Dt);
+    void LoadSoundbank();
+    void NextSong();
+    void Call(int Id,bool Priority=false);
+    void Commentary();
+    TArray<int16> Clips[23];
+    int MusicIndex=0,Loops=0,Speech=-1,VoiceIndex=0,Transition=0,FadingSong=0,FadingIndex=0;
+    bool SoundReady=false,Ten=false,Thirty=false,RideCalled=false;
+    int64 NextSpeech=0;
+    float Duck=1;
+    void SoundTick();
+    void Sound(int Cue,float Gain=1);
+    struct FTone { int Id,Sample; float Volume; };
+    TArray<FTone> Voices;
+    int64 Beat=0;
+    float Noise=0,Swash=0,Roar=0,Formant[4]{};
+    uint32 RandomState=321;
+    bool Filming=false;
+    TUniquePtr<FArchive> Frames,Track;
+    FDelegateHandle Grab;
+    bool FilmFrame();
+    void CloseFilm();
+    void RunCheck(float Dt);
+    void RunInputTest();
+    void RunRideTest(float Dt);
+    int TestFrame=0, Failures=0;
+};
+
+UCLASS()
+class ARushHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
