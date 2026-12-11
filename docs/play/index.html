@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#031337">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>Play Otter Rush — Glasswater Cup</title>
+  <link rel="icon" href="../images/crest.svg">
+  <link rel="stylesheet" href="game.css">
+  <link rel="preload" as="font" href="../fonts/display.woff2" type="font/woff2" crossorigin>
+  <script defer src="rush.js"></script>
+</head>
+<body data-state="loading">
+  <canvas id="pool" aria-label="Otter Rush aquatic soccer arena"></canvas>
+  <section id="hud" hidden aria-label="Match">
+    <div id="score"><span>Tide <b id="blue">0</b></span><time id="clock">2:00</time><span><b id="orange">0</b> Coral</span></div>
+    <div id="message"><strong></strong><span></span></div>
+    <div id="arrow"></div><div id="locator"></div><div id="you">YOU</div>
+    <div id="banner" role="status"></div>
+    <div id="meters">
+      <div><b id="dashLabel">Dash</b><i id="dash"></i></div>
+      <div><b>Block</b><i id="block"></i></div>
+    </div>
+    <div id="mapping"></div>
+    <button class="tool" id="view" title="Switch view (C)">Wide</button>
+    <button class="tool" id="pause" title="Pause (P)" aria-label="Pause game">Ⅱ</button>
+    <div id="touch">
+      <div id="stick"><i></i></div>
+      <button data-action="1">Dash</button>
+      <button data-action="2">Jump</button>
+      <button data-action="4">Dive</button>
+      <button data-action="8">Block</button>
+    </div>
+  </section>
+  <div id="screen">
+    <section id="card">
+      <div id="crest"><img alt="Otter Rush" src="../images/otter-rush.webp"></div>
+      <h1 id="title">Loading arena…</h1>
+      <div id="loading"></div>
+      <p id="copy"></p>
+      <div id="difficulty" role="group" aria-label="Bot difficulty" hidden>
+        <button aria-pressed="false">Calm</button><button aria-pressed="true">Sport</button><button aria-pressed="false">Pro</button>
+      </div>
+      <button id="go" class="primary" hidden>Play 2v2</button>
+      <button id="leave" hidden>Main menu</button>
+      <button id="guide" hidden>How to play</button>
+      <a href="../" id="home">← Back to site</a>
+      <button id="quit" hidden>Quit game</button>
+    </section>
+  </div>
+  <div id="tools">
+    <button id="sound" class="tool" aria-label="Toggle sound">Sound on</button>
+    <button id="music" class="tool" title="Next track (N)">♫ High Water ›</button>
+    <button id="repeat" class="tool" aria-label="Repeat song" aria-pressed="false">↻</button>
+    <button id="full" class="tool" aria-label="Toggle fullscreen" title="Fullscreen (F)"><svg width="18" height="18" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="3" d="M2 9V2h7m6 0h7v7M2 15v7h7m6 0h7v-7"/></svg></button>
+  </div>
+  <dialog>
+    <h2>Own the dome</h2>
+    <p>Swim into the ball to shoot. You’re blue. Aim for the orange net. First to five wins, or lead at the two-minute whistle. A tie goes to sudden death.</p>
+    <table>
+      <thead><tr><th>Move</th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
+      <tbody>
+        <tr><td>Swim</td><td>WASD / arrows</td><td>Left stick</td><td>Drag left side</td></tr>
+        <tr><td>Dash</td><td>Shift / left click</td><td>X / RT</td><td>Dash</td></tr>
+        <tr><td>Jump</td><td>Space</td><td>A</td><td>Jump</td></tr>
+        <tr><td>Dive</td><td>E / right click</td><td>B / LT</td><td>Hold Dive</td></tr>
+        <tr><td>Block</td><td>Q / middle click</td><td>RB</td><td>Block</td></tr>
+        <tr><td>View</td><td>C</td><td>Y</td><td>View button</td></tr>
+        <tr><td>Pause</td><td>Esc / P</td><td>Menu</td><td>Ⅱ</td></tr>
+      </tbody>
+    </table>
+    <p><b>Air smash</b> Jump, steer toward the ball, then dash to spike it. Release a deep dive for a free Surge dash.</p>
+    <p><b>Dome ride</b> Swim into a curved side and hold your direction across the roof. Jump or dive to launch off early.</p>
+    <button class="primary" id="back">Got it</button>
+  </dialog>
+  <noscript>Enable JavaScript to play Otter Rush.</noscript>
+</body>
+</html>

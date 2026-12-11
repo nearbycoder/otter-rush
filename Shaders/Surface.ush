@@ -58,5 +58,5 @@ float dist=length(Cam-Pt);
 float seats=smoothstep(3540,3910,length(Pt.xy))*(1.-smoothstep(5680,6130,length(Pt.xy)));
 float fog=.25*seats*smoothstep(1670,5190,dist)+.17*smoothstep(3690,9670,dist);
 float3 shaded=lerp(lit,float3(.021,.046,.12),fog);
-float underwater=(1-smoothstep(-28.,0.,Cam.z))*smoothstep(520.,1940.,dist);
+float underwater=(1-smoothstep(-28.,0.,Cam.z))*smoothstep(520.,1940.,dist)*(1-.91*smoothstep(-40.,45.,Pt.z));
 return lerp(shaded,float3(.005,.167,.247),underwater);

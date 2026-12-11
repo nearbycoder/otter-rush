@@ -1,0 +1,8 @@
+// Look through the moving skin of the pool. Keep the ball and both nets legible.
+float2 q=Pt.xy*.016;
+float a=sin(q.x+q.y*.63+Seconds*1.4)+cos(q.y*1.43-Seconds*.8);
+float b=sin(q.x*3.2-q.y*1.6+a*.47+Seconds*.8)+cos(q.y*2.7-Seconds*1.21);
+float edge=pow(saturate(1-abs(b)),7);
+float grazing=pow(1-saturate(abs(Eye.z)),3);
+AlphaOut=.15+.08*edge+.15*grazing+.037*a;
+return float3(.028,.46,.61)+float3(.24,.58,.56)*edge+float3(.006,.06,.074)*a;

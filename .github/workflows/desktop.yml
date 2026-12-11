@@ -1,0 +1,92 @@
+name: Desktop builds
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Desktop/**'
+      - 'Web/**'
+      - 'Shaders/**'
+      - 'Source/OtterRush/Match.*'
+      - 'Source/OtterRush/ChaseView.h'
+      - 'Tests/**'
+      - 'docs/play/**'
+      - 'docs/fonts/**'
+      - 'docs/images/crest.svg'
+      - 'docs/images/otter-rush.webp'
+      - 'docs/images/rush.webp'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Verify C++ and WebAssembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: Tools/test.sh
+      - run: npm --prefix Web ci
+      - run: npm --prefix Web run build
+      - run: git diff --exit-code --stat -- docs/play
+      - run: npm --prefix Web test
+
+  package:
+    name: ${{ matrix.label }} offline edition
+    needs: test
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, label: Windows-x64 }
+          - { runner: macos-15, label: Mac-arm64 }
+          - { runner: macos-15-intel, label: Mac-x64 }
+          - { runner: ubuntu-24.04, label: Linux-x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Desktop
+            docs/play
+            docs/fonts
+            docs/images
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm --prefix Desktop ci
+      - name: Package and run the offline kickoff test
+        if: runner.os != 'Linux'
+        run: npm --prefix Desktop run package
+      - name: Package and test in a virtual display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm --prefix Desktop run package
+      - name: Archive game files
+        shell: bash
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          mkdir -p Saved/Archives
+          archive="$PWD/Saved/Archives/Otter-Rush-$LABEL"
+          cd Saved/Desktop/out
+          case "$RUNNER_OS" in
+            macOS) ditto -c -k --keepParent "Otter Rush-"*/"Otter Rush.app" "$archive.zip" ;;
+            Windows) 7z a -tzip "$archive.zip" "Otter Rush-"* ;;
+            Linux) tar czf "$archive.tar.gz" "Otter Rush-"* ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Otter-Rush-${{ matrix.label }}
+          path: Saved/Archives/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

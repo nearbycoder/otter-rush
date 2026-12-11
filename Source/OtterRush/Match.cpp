@@ -234,7 +234,17 @@ void Match::swim(int i,Input cmd)
     }
     float speed=(i==0?1330.f:(i==1?1005.f:839.f+difficulty*140))*(a.down?1.43f:1.f);
     float traction=a.height>18?(stick.length()>.05f?3.1f:1.18f):(stick.length()>.05f?10.6f:3.3f);
-    if(a.dash>0) a.v=a.locked*(2150.f+3260*a.dash);
+    // A light sideways correction in flight, with less loss of forward momentum.
+    // Keep the committed dash and all computer-controlled trajectories intact.
+    if(i==0 && a.height>18 && !a.down && !a.sinking && a.dash<=0 && stick.length()>.05f)
+    {
+        float cap=std::max(speed,a.v.length());
+        Vec forward=a.v.unit();
+        Vec lateral=stick-forward*stick.dot(forward);
+        a.v=a.v+(stick*speed-a.v)*(Step*2.8f)+lateral*(Step*speed*2.35f);
+        a.v=a.v.limit(cap);
+    }
+    else if(a.dash>0) a.v=a.locked*(2150.f+3260*a.dash);
     else a.v=a.v+(stick*speed-a.v)*(Step*traction);
     a.p=a.p+a.v*Step;
     if(a.down)

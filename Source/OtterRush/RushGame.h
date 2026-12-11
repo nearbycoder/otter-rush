@@ -3,7 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
-#include "Match.h"
+#include "ChaseView.h"
 #include "RushGame.generated.h"
 
 class ACameraActor;
@@ -103,10 +103,9 @@ private:
     int CaptureIndex=0, TouchIds[10]{};
     float TestTime=0;
     FVector2D LastMouse=FVector2D(-100,-100);
-    FVector Focus=FVector::ZeroVector;
-    float CameraDistance=0, CameraPitch=0, CameraYaw=0, WallYaw=0, DiveMix=0, RushFov=0;
-    bool OnGlass=false;
-    Rush::Vec ExitStick{}, ViewStick{};
+    Rush::ChaseView View;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Underwater;
+    UStaticMeshComponent* Pool=nullptr;
     FVector WaterBlast=FVector(10000,0,-1);
     Rush::Input Latched{};
     EPanel BeforeGuide=EPanel::Title;

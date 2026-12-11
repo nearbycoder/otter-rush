@@ -1,0 +1,3 @@
+docs/play/rush.js -text -diff linguist-generated=true
+*.wasm binary
+*.bin binary

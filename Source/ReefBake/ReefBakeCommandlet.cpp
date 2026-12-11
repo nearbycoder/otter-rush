@@ -93,7 +93,7 @@ UMaterial* Shader(const FString& Name)
     auto* Seconds=NewObject<UMaterialExpressionScalarParameter>(Mat);
     Seconds->ParameterName=TEXT("Seconds");
     Add(Seconds,Seconds->ParameterName);
-    if(Name==TEXT("Water") || Name==TEXT("Crowd"))
+    if(Name==TEXT("Water") || Name==TEXT("Underwater") || Name==TEXT("Crowd"))
     {
         auto* Waves=NewObject<UMaterialExpressionCustom>(Mat);
         Mat->GetExpressionCollection().AddExpression(Waves);
@@ -114,7 +114,7 @@ UMaterial* Shader(const FString& Name)
             auto& Reaction=Waves->Inputs.AddDefaulted_GetRef();
             Reaction.InputName=TEXT("Reaction"); Reaction.Input.Connect(0,Cheer);
         }
-        FString Motion=Name==TEXT("Water")?TEXT("Swells.ush"):TEXT("WaveStand.ush");
+        FString Motion=Name==TEXT("Crowd")?TEXT("WaveStand.ush"):TEXT("Swells.ush");
         if(!FFileHelper::LoadFileToString(Waves->Code,*(FPaths::ProjectDir()/TEXT("Shaders")/Motion))) return nullptr;
         Waves->RebuildOutputs();
         Mat->GetEditorOnlyData()->WorldPositionOffset.Connect(0,Waves);
@@ -130,7 +130,7 @@ UMaterial* Shader(const FString& Name)
             Add(Track,Track->ParameterName);
         }
     }
-    if(Frame || Name==TEXT("Glass"))
+    if(Frame || Name==TEXT("Glass") || Name==TEXT("Underwater"))
     {
         Mat->BlendMode=BLEND_Translucent;
         auto& Alpha=Node->AdditionalOutputs.AddDefaulted_GetRef();
@@ -138,7 +138,7 @@ UMaterial* Shader(const FString& Name)
         Alpha.OutputType=CMOT_Float1;
     }
     Node->RebuildOutputs();
-    if(Frame || Name==TEXT("Glass")) Mat->GetEditorOnlyData()->Opacity.Connect(1,Node);
+    if(Frame || Name==TEXT("Glass") || Name==TEXT("Underwater")) Mat->GetEditorOnlyData()->Opacity.Connect(1,Node);
     Mat->GetEditorOnlyData()->EmissiveColor.Connect(0,Node);
     Mat->PreEditChange(nullptr);
     Mat->PostEditChange();
@@ -225,7 +225,7 @@ int32 UReefBakeCommandlet::Main(const FString& Params)
         if(Params.Contains(TEXT("LogoOnly"))) return 0;
     }
     auto* Surface=Shader(TEXT("Surface"));
-    if(!Surface || !Shader(TEXT("Water")) || !Shader(TEXT("Sky")) || !Shader(TEXT("Glass")) || !Shader(TEXT("Crowd")) || !Shader(TEXT("Ribs")) || !Shader(TEXT("Net"))) return 1;
+    if(!Surface || !Shader(TEXT("Water")) || !Shader(TEXT("Underwater")) || !Shader(TEXT("Sky")) || !Shader(TEXT("Glass")) || !Shader(TEXT("Crowd")) || !Shader(TEXT("Ribs")) || !Shader(TEXT("Net"))) return 1;
     if(Params.Contains(TEXT("ShadersOnly"))) return 0;
     TArray<uint8> File;
     if(!FFileHelper::LoadFileToArray(File,*(FPaths::ProjectSavedDir()/TEXT("Reef.bin")))) return 2;

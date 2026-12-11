@@ -127,8 +127,9 @@ void ARushController::RunRideTest(float Dt)
         A.p={0,2350}; A.face={0,1}; Wide=false;
         InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::S,IE_Pressed,FPlatformTime::Cycles64()));
     }
-    if(TestFrame>75) Game.ball={{0,-1200},{},116,0};
-    if(TestFrame==128 || TestFrame==159 || TestFrame==215 || TestFrame==316 || TestFrame==397 || TestFrame==501)
+    if(TestFrame>75 && TestFrame<=530) Game.ball={{0,-1200},{},116,0};
+    if(TestFrame>530) Game.ball={{1130,160},{},255,0};
+    if(TestFrame==128 || TestFrame==159 || TestFrame==215 || TestFrame==316 || TestFrame==397 || TestFrame==501 || TestFrame==575)
     {
         FString File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Checks")/FString::Printf(TEXT("Ride%d.png"),TestFrame));
         FScreenshotRequest::RequestScreenshot(File,false,false);
@@ -139,6 +140,15 @@ void ARushController::RunRideTest(float Dt)
         if(A.riding || A.travel<Rush::Crossing-1 || A.p.length()>Rush::Shore-250)
             UE_LOG(LogTemp,Error,TEXT("Dome exit failed to return to the pool"));
         UE_LOG(LogTemp,Display,TEXT("Ride complete | travel %.1f | active %d"),A.travel,A.riding);
+        StartRound(); Game.phase=Rush::Phase::Live; Intro=0; Wide=false;
+        A.p={-1150,75}; A.face={1,0}; Game.ball={{1130,160},{},255,0};
+        auto Device=FInputDeviceId::CreateFromInternalId(0);
+        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,Device,EKeys::S,IE_Released,0.f,false,FPlatformTime::Cycles64()));
+        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,Device,EKeys::E,IE_Pressed,1.f,false,FPlatformTime::Cycles64()));
+    }
+    if(TestFrame==585)
+    {
+        if(!A.down || View.z>=-3) UE_LOG(LogTemp,Error,TEXT("Dive view did not submerge"));
         FPlatformMisc::RequestExit(false);
     }
 }

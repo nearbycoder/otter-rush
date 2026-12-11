@@ -282,7 +282,7 @@ struct FOverlay
     void Score()
     {
         auto& M=PC.Game;
-        bool InCorner=PC.Wide && !PC.Riding() && M.phase!=Rush::Phase::Goal;
+        bool InCorner=PC.Wide && M.phase!=Rush::Phase::Goal;
         MatchClock(InCorner?309:X,InCorner&&PC.Touch?175:70);
         if(PC.Highlight>0 && M.phase==Rush::Phase::Live)
         {
@@ -478,10 +478,23 @@ void ARushHUD::DrawHUD()
             if(Orb.Z<=0) V*=-1;
             double T=FMath::Min((U.X-67)/FMath::Max(.001,FMath::Abs(V.X)),(U.Y-88)/FMath::Max(.001,FMath::Abs(V.Y)));
             FVector2D C=FVector2D(U.X,U.Y)+V*T,Side(-V.Y,V.X);
+            if(C.Y<140 && FMath::Abs(C.X-U.X)<246) C.Y=160;
             U.Dot(C.X,C.Y,24,Ink); U.Dot(C.X,C.Y,16,Lemon);
             U.Poly({C+V*42,C+V*24+Side*11,C+V*24-Side*11},Lemon);
         }
-        if(PC->Wide && Px.Z>0 && !P.riding)
+        else if(P.down && !PC->Wide)
+        {
+            // Bracket the true projection, even if a defender crosses in front.
+            FVector Eye; FRotator Direction;
+            PC->GetPlayerViewPoint(Eye,Direction);
+            double Range=FVector::Distance(Eye,FVector(Ball.p.x,Ball.p.y,Ball.height));
+            double R=FMath::Clamp(U.W*.51*Rush::Pearl/FMath::Max(Range,1.)+10.,22.,188.);
+            for(int I=0;I<4;I++) {
+                U.Ring(BX,BY,R+2,7,Ink,.13,I*.25+.06);
+                U.Ring(BX,BY,R,3,Lemon,.13,I*.25+.06);
+            }
+        }
+        if(PC->Wide && Px.Z>0)
         {
             // A moving locator stays visible when the swimmer is small in the overhead view.
             U.Ring(A,B+10,26,3,White,.72,PC->Age*.42);

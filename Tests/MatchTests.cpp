@@ -1,4 +1,4 @@
-#include "Match.h"
+#include "ChaseView.h"
 #include <cassert>
 #include <cstdio>
 
@@ -13,6 +13,28 @@ int main()
     };
     live();
     auto& me=m.players[0];
+    // A partial stick correction is stronger across the flight path, but keeps forward carry.
+    me.v={1060,0}; me.height=350;me.rise=150;
+    for(int f=0;f<18;f++) m.tick({{0,.45f}});
+    assert(me.v.y>295 && me.v.x>625 && me.v.length()<1331);
+    live();
+    ChaseView camera;
+    me.p={0,Shore}; me.entry=me.meridian={0,1}; me.riding=true;
+    camera.yaw=-90;
+    for(int f=0;f<300;f++) {
+        me.travel=Crossing*f/299; auto at=surface(me.travel);
+        me.p=me.meridian*at.radial; me.height=at.z;
+        float old=camera.yaw;
+        auto move=camera.steer({-1,0},false,true);
+        camera.update(m,false,1.f/60);
+        assert(std::abs(ChaseView::delta(camera.yaw-old))<1.51f && move.y>.99f);
+    }
+    me.riding=false;
+    camera.update(m,false,1.f/60);
+    assert(camera.steer({-1,0},false,true).y>.99f);
+    camera.steer({},false,true);
+    assert(camera.exitStick.length()==0);
+    live();
     const auto spawn=me.p;
     for(int frame=0;frame<25;frame++) m.tick({{1,0},true});
     assert(me.p.x>spawn.x+400 && me.cooldown>.9f);
