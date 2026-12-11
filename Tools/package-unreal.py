@@ -24,7 +24,6 @@ def build(engine, target, dry_run=False):
         raise SystemExit('Missing the Unreal build tools for '+target)
     run_id = os.environ.get('GITHUB_RUN_ID', 'local')+'-'+os.environ.get('GITHUB_RUN_ATTEMPT','1')
     destination = ROOT/'Saved/Native'/target/run_id
-    archive = ROOT/'Saved/Archives'
     common = ['-project='+str(PROJECT)]
     commands = [
         [str(build_tool), 'OtterRushEditor',target,'Development',*common,'-NoHotReloadFromIDE'],
@@ -38,12 +37,20 @@ def build(engine, target, dry_run=False):
             subprocess.run(cmd, cwd=ROOT, check=True)
     if dry_run:
         return
-    launcher = {'Win64':'OtterRush.exe','Mac':'OtterRush.app','Linux':'OtterRush.sh'}[target]
-    if not any(destination.rglob(launcher)) or not any(destination.rglob('*.pak')):
-        raise SystemExit('Incomplete Unreal package')
+    archive_game(destination, target)
+
+def archive_game(destination, target):
+    # UE may append the platform and configuration to the app bundle's name.
+    launcher = {'Win64':'OtterRush*.exe','Mac':'OtterRush*.app','Linux':'OtterRush*.sh'}[target]
+    if not any(destination.rglob(launcher)):
+        raise SystemExit('Missing game launcher in '+str(destination))
+    for ext in ('pak','utoc','ucas'):
+        if not any(f.stat().st_size>0 for f in destination.rglob('OtterRush*.'+ext)):
+            raise SystemExit('Missing cooked '+ext+' data in '+str(destination))
+    archive = ROOT/'Saved/Archives'
     archive.mkdir(parents=True, exist_ok=True)
     base = archive/('Otter-Rush-UE-'+target)
-    if windows:
+    if target=='Win64':
         with zipfile.ZipFile(base.with_suffix('.zip'),'w',compression=zipfile.ZIP_DEFLATED,allowZip64=True) as z:
             for item in destination.rglob('*'):
                 if item.is_file():
