@@ -163,14 +163,13 @@ export async function arena(canvas,bytes) {
   }
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight
-    for(const camera of cameras)camera.aspect=w/Math.max(1,h)
     const ratio=Math.min(devicePixelRatio,Math.sqrt(limits[mode]/(w*h)))*quality
     const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
     if(canvas.width===width&&canvas.height===height)return
     renderer.setSize(width,height,false)
     // Setting either drawing-buffer dimension clears the canvas. Repaint even
     // when paused or when a frame-limited menu will skip the next animation tick.
-    if(time>0)renderViews()
+    if(time>0){layout();renderViews()}
   }
   size()
   new ResizeObserver(size).observe(canvas)
@@ -245,9 +244,10 @@ export async function arena(canvas,bytes) {
     if(a>0 && game.phase===1)orb.rotateOnWorldAxis(spin.normalize(),a)
     u.tracks.value[4].set(b.x,b.y,b.z-103)
     drops.show(dt)
-    active=game.local?4:1
+    active=game.seats.length
     u.SplitPlay.value=+game.local
-    for(let i=0;i<active;i++)align(game,cameras[i],i,dt,snap,menu)
+    layout()
+    game.seats.forEach((seat,i)=>align(game,cameras[i],seat,dt,snap,menu))
     renderViews()
     // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
     if(dt>0 && !snap && !menu && mode===0){
@@ -283,17 +283,29 @@ export async function arena(canvas,bytes) {
   }
   // Pose the shared arena once. Each scissor owns its depth clear and its
   // own water surface, so a dive never changes another player's view.
+  // Two side-by-side views, then a shared-width lower row for player three.
+  // Use integer boundaries for the drawing buffer, CSS pixels for the HUD.
+  function layout(){
+    const w=canvas.width,h=canvas.height
+    for(let i=0;i<active;i++){
+      const camera=cameras[i],rect=camera.userData
+      const half=active!==1&&!(active===3&&i===2)
+      rect.x=i%2?w>>1:0
+      rect.y=active>2&&i<2?h>>1:0
+      rect.width=half&&i%2===0?w>>1:w-rect.x
+      rect.height=i>=2?h>>1:h-rect.y
+      rect.w=canvas.clientWidth/(half?2:1)
+      rect.h=canvas.clientHeight/(active>2?2:1)
+      camera.aspect=rect.w/Math.max(1,rect.h)
+    }
+  }
   function renderViews(){
-    const w=canvas.width,h=canvas.height,midX=w>>1,midY=h>>1
-    renderer.setScissorTest(active===4)
+    renderer.setScissorTest(active>1)
     for(let i=0;i<active;i++){
       const camera=cameras[i]
-      if(active===4){
-        const x=i%2?midX:0,y=i<2?midY:0
-        const width=i%2?w-midX:midX,height=i<2?h-midY:midY
-        renderer.setViewport(x,y,width,height)
-        renderer.setScissor(x,y,width,height)
-      }else renderer.setViewport(0,0,w,h)
+      const {x,y,width,height}=camera.userData
+      renderer.setViewport(x,y,width,height)
+      if(active>1)renderer.setScissor(x,y,width,height)
       camera.updateProjectionMatrix()
       const under=camera.position.z< -3
       pool.material=under?m.under:m.water
@@ -304,10 +316,9 @@ export async function arena(canvas,bytes) {
     }
   }
   function project(x,y,z,i=0){
-    const camera=cameras[i],scale=active===4?.5:1
-    const w=canvas.clientWidth*scale,h=canvas.clientHeight*scale
+    const camera=cameras[i],{w,h}=camera.userData
     const pt=vector(x,-y,z).project(camera)
-    return {x:(pt.x+1)*.5*w,y:(1-pt.y)*.5*h,behind:pt.z>1,
+    return {w,h,x:(pt.x+1)*.5*w,y:(1-pt.y)*.5*h,behind:pt.z>1,
       radius:h*71.5/Math.tan(camera.fov*rad*.5)/vector(x,-y,z).distanceTo(camera.position)}
   }
   return {draw,event,project,resolution}

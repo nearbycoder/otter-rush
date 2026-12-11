@@ -6,11 +6,35 @@ using namespace Rush;
 int main()
 {
     Match m;
+    // Every subset of controllers, including a replacement bot on P1's side.
+    for(unsigned mask=1;mask<16;mask++)
+    {
+        m.start(1,17,mask);
+        const auto spawn=m.players;
+        while(m.phase==Phase::Ready) m.tickLocal({});
+        std::array<Input,4> inputs{};
+        for(int i=0;i<4;i++) if(!m.human(i)) inputs[i].dive=true; // ignore stale pads
+        for(int frame=0;frame<35;frame++) m.tickLocal(inputs);
+        for(int i=0;i<4;i++)
+        {
+            assert(m.human(i)==bool(mask&(1u<<i)));
+            assert(!m.players[i].down);
+            const float travel=(spawn[i].p-m.players[i].p).length();
+            assert(m.human(i)?travel==0:travel>30);
+        }
+        m.kickoff();
+        assert(m.humanMask==mask);
+        m.phase=Phase::Live;
+        m.score[0]=2;
+        m.setLineup(1);
+        for(int frame=0;frame<24;frame++) m.tickLocal({});
+        assert(m.score[0]==2 && m.players[3].v.length()>100 && m.players[0].v.length()==0);
+    }
     // Four empty pads leave all swimmers at their spawn. Each gets the same
     // human swim speed, air steering and unassisted access to the glass.
     for(int slot=0;slot<4;slot++)
     {
-        m.start(0,42,true);
+        m.start(0,42,15);
         auto start=m.players;
         std::array<Input,4> pads{};
         for(int j=0;j<440;j++) m.tickLocal(pads);
@@ -31,7 +55,7 @@ int main()
         for(int j=0;j<18;j++) m.tickLocal(pads);
         assert(p.v.y>295 && p.v.x>625);
     }
-    m.start(1,42,true);
+    m.start(1,42,15);
     m.phase=Phase::Live;
     m.ball.p={Line-1,0};m.ball.height=110;m.ball.v={800,0};
     m.tickLocal({});

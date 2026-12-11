@@ -176,7 +176,7 @@ struct FOverlay
         for(int I:{-1,1}) Chevron(A+85+I*82,T-2,10,I,Mint);
         Text(Levels[PC.Level],A+85,T-4,24,White,true);
         Hot(14,A+6,T,60,69); Hot(1,A,T,448,78);
-        Button(5,TEXT("X    4P SPLIT SCREEN"),A,T+84,446,72);
+        Button(5,TEXT("X    LOCAL PLAY   1 - 4"),A,T+84,446,72);
         Button(2,TEXT("HOW TO PLAY"),A,T+168,446,72,false,2);
         if(!PLATFORM_IOS && !PLATFORM_ANDROID)
         {
@@ -196,21 +196,29 @@ struct FOverlay
     {
         Panel(906,744);
         Text(TEXT("LOCAL 2v2"),X,Y-294,68,Lemon,true);
-        bool Ready=PC.OpenSeat()<0;
-        Text(PC.SplitError?TEXT("Unable to open four views. Return to the menu and try again."):
-            Ready?TEXT("All four ready! Press Menu to kick off."):TEXT("Press A on each controller to join in order."),X,Y-212,30,White);
+        const int Count=FMath::CountBits(PC.JoinedMask());
+        Text(PC.SplitError?TEXT("Unable to open local views. Return to the menu and try again."):
+            Count==4?TEXT("All four ready! Press Menu to kick off."):
+            TEXT("A to join. Press Menu to start with bots in open spots."),X,Y-219,27,White);
+        if(Count<4)
+        {
+            static const TCHAR* Levels[]={TEXT("CALM"),TEXT("SPORT"),TEXT("PRO")};
+            Text(FString::Printf(TEXT("D-PAD     <   %s BOTS   >"),Levels[PC.Level]),X,Y-166,22,Mint,true);
+        }
         for(int i=0;i<4;i++)
         {
-            float A=X+(i%2?194:-194),B=Y+(i<2?-79:88);
+            float A=X+(i%2?194:-194),B=Y+(i<2?-71:62);
             bool Joined=PC.Devices[i]>=0;
             Color Team=i<2?Sea:Fire;
-            Plate(A,B,366,146,33,Team,Team);
-            Plate(A,B,359,139,30,Joined?Team:Ink,Deep);
-            Text(FString::Printf(TEXT("P%d   %s"),i+1,i<2?TEXT("TIDE"):TEXT("CORAL")),A,B-27,38,White,true);
-            Text(Joined?TEXT("READY"):TEXT("PRESS A"),A,B+29,29,Joined?Lemon:White,true);
+            Plate(A,B,366,120,33,Team,Team);
+            Plate(A,B,359,113,30,Joined?Team:Ink,Deep);
+            const TCHAR* Name=i<2?TEXT("TIDE"):TEXT("CORAL");
+            Text(Joined?FString::Printf(TEXT("P%d   %s"),PC.PlayerNumber(i),Name):FString(Name),A,B-23,34,White,true);
+            Text(Joined?TEXT("READY"):TEXT("BOT"),A,B+22,25,Joined?Lemon:White,true);
         }
-        if(Ready) Button(0,TEXT("START MATCH"),X,Y+226,430,82,true);
-        Button(1,TEXT("B    MAIN MENU"),X,Y+309,362,58);
+        if(Count==2) Button(2,PC.Devices[2]>=0?TEXT("Y    PLAY TOGETHER"):TEXT("Y    PLAY AGAINST EACH OTHER"),X,Y+162,531,55);
+        if(Count>0) Button(0,TEXT("START MATCH"),X,Y+238,430,73,true);
+        Button(1,TEXT("B    MAIN MENU"),X,Y+315,362,54);
     }
     void SplitStatus(int Seat)
     {
@@ -222,7 +230,7 @@ struct FOverlay
         const auto& P=PC.Game.players[Seat];
         Color Team=Seat<2?Sea:Fire;
         Plate(176,69,274,74,32,Team,Deep,.14);
-        Text(FString::Printf(TEXT("P%d   %s"),Seat+1,Seat<2?TEXT("TIDE"):TEXT("CORAL")),176,64,36,White,true,2,Ink);
+        Text(FString::Printf(TEXT("P%d   %s"),PC.PlayerNumber(Seat),Seat<2?TEXT("TIDE"):TEXT("CORAL")),176,64,36,White,true,2,Ink);
         const bool Bonus=P.surge>0 && !P.dash;
         Plate(245,H-70,420,93,35,Ink,Deep);
         for(int i=0;i<2;i++)
@@ -239,16 +247,17 @@ struct FOverlay
         MatchClock(X,Y-170,Done);
         FString Title=Done?(PC.Game.score[0]>PC.Game.score[1]?TEXT("TIDE WINS!"):TEXT("CORAL WINS!")):TEXT("PAUSED");
         int Free=PC.OpenSeat();
-        if(Free>=0) Title=FString::Printf(TEXT("P%d DISCONNECTED"),Free+1);
+        if(Free>=0) Title=FString::Printf(TEXT("P%d DISCONNECTED"),PC.PlayerNumber(Free));
         Text(Title,X,Y-18,70,Lemon,true,5);
         Text(Free>=0?TEXT("PRESS A ON A FREE CONTROLLER TO REJOIN"):Done?TEXT("MENU   REMATCH"):TEXT("MENU   RESUME"),X,Y+95,38,White,true);
-        Text(TEXT("B   MAIN MENU"),X,Y+168,32,Mint,true);
+        if(Free>=0 && PC.JoinedMask()) Text(TEXT("X   CONTINUE WITH BOTS"),X,Y+168,33,Lemon,true);
+        Text(TEXT("B   MAIN MENU"),X,Y+(Free>=0?239:168),32,Mint,true);
     }
     void Guide()
     {
         Panel(1020,749);
         Text(TEXT("HOW TO PLAY"),X,Y-303,57,Lemon,true);
-        Text(TEXT("Swim into the ball and score in the orange net."),X,Y-233,29,White);
+        Text(TEXT("Swim into the ball and score in the opposite net."),X,Y-233,29,White);
         Text(TEXT("First to 5 or ahead after 2 minutes wins. Ties go to sudden death."),X,Y-187,21,Mint);
         const TCHAR* Rows[][4]={
             {TEXT("SWIM"),TEXT("WASD / arrows"),TEXT("Left stick"),TEXT("Drag left side")},

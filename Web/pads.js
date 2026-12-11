@@ -3,10 +3,25 @@
 export class Gamepads {
   devices=new Map()
   seats=Array(4).fill(null)
-  get ready(){return this.seats.every(Boolean)}
-  join(pad){
-    const slot=this.seats.indexOf(null)
-    if(slot<0||this.seats.includes(pad))return
+  get mask(){return this.seats.reduce((mask,pad,i)=>pad?mask|(1<<i):mask,0)}
+  get count(){return this.seats.filter(Boolean).length}
+  missing(players){return players.some(i=>!this.seats[i])}
+  compact(){
+    if(this.mask===5)return // Two players on opposite teams
+    const joined=this.seats.filter(Boolean)
+    this.seats.fill(null)
+    joined.forEach((pad,i)=>this.seats[i]=pad)
+  }
+  switchTeams(){
+    if(this.count!==2)return
+    ;[this.seats[1],this.seats[2]]=[this.seats[2],this.seats[1]]
+  }
+  join(pad,players=null){
+    if(this.seats.includes(pad))return
+    // The two-player versus layout ends when a third controller joins.
+    if(!players&&this.mask===5)this.switchTeams()
+    const slot=this.seats.findIndex((p,i)=>!p&&(!players||players.includes(i)))
+    if(slot<0)return
     this.seats[slot]=pad
   }
   remove(index){

@@ -7,9 +7,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
   <title>Play Otter Rush — Glasswater Cup</title>
   <link rel="icon" href="../images/crest.svg">
-  <link rel="stylesheet" href="game.css?v=3">
+  <link rel="stylesheet" href="game.css?v=5">
   <link rel="preload" as="font" href="../fonts/display.woff2" type="font/woff2" crossorigin>
-  <script defer src="rush.js?v=4"></script>
+  <script defer src="rush.js?v=5"></script>
 </head>
 <body data-state="loading">
   <canvas id="pool" aria-label="Otter Rush aquatic soccer arena"></canvas>
@@ -51,11 +51,13 @@
         <button aria-pressed="false">Calm</button><button aria-pressed="true">Sport</button><button aria-pressed="false">Pro</button>
       </div>
       <div id="roster" aria-live="polite" hidden>
-        <div>P1 · Tide<b></b></div><div>P2 · Tide<b></b></div>
-        <div>P3 · Coral<b></b></div><div>P4 · Coral<b></b></div>
+        <div><span></span><b></b></div><div><span></span><b></b></div>
+        <div><span></span><b></b></div><div><span></span><b></b></div>
       </div>
+      <button id="teams" hidden></button>
+      <button id="fill" hidden>X · Continue with bots</button>
       <button id="go" class="primary" hidden>Play 2v2</button>
-      <button id="local" hidden><b>X</b> 4P Split Screen</button>
+      <button id="local" hidden><b>X</b> Local Play · 1–4</button>
       <button id="leave" hidden>Main menu</button>
       <button id="guide" hidden>How to play</button>
       <a href="../" id="home">← Back to site</a>
@@ -72,7 +74,7 @@
   <dialog>
     <h2>Own the dome</h2>
     <p>Swim into the ball to shoot. Attack the opposite color. First to five wins, or lead at the two-minute whistle. A tie goes to sudden death.</p>
-    <p><b>Local 2v2</b> Choose 4P Split Screen or press X on the title screen. Press A on each of four controllers to join in order. Tide plays on top, Coral below. Press Menu to start.</p>
+    <p><b>Local 2v2</b> Choose Local Play or press X. Press A on each controller to join. With two players, press Y to switch between teammates and rivals. Press Menu to start. Bots fill every open spot.</p>
     <table>
       <thead><tr><th>Move</th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
       <tbody>

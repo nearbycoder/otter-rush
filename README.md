@@ -4,15 +4,20 @@
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
-**2v2 aquatic soccer.** Play solo with a bot on Tide or play local split screen with four people. Attack the opposite color and protect your own net. The first team to score five wins. Otherwise, the leader after two minutes wins, with sudden death for a tie.
+**2v2 aquatic soccer.** Play solo or share one computer with up to three friends. Bots fill all open spots. Attack the opposite color and protect your own net. The first team to score five wins. Otherwise, the leader after two minutes wins, with sudden death for a tie.
 
-## Four-player split screen
+## Local play for 1–4 people
 
-1. Connect four gamepads to one computer. Select **4P Split Screen** or press **X** on the title screen.
-2. Press **A** once on each controller. The first two join Tide on the top row. The next two join Coral on the bottom row.
-3. Press **Menu / Start** to kick off. **Y** switches only your camera. **Menu / Start** pauses for everyone. Press **B** from pause to exit.
+Choose **Local Play** or press **X** on the title screen. Press **A** on each gamepad to join. Press **Menu / Start** when your group is ready. Each person has a camera and **Y** switches just that view. Solo play also supports keyboard and mouse or touch.
 
-If a pad disconnects, the match freezes. Press **A** on the reconnected pad or a replacement to take the vacant seat, then **Menu / Start** to resume. The score and clock stay intact. Button names use the Xbox layout.
+| Players | Teams | Screen |
+| --- | --- | --- |
+| 1 | You and a bot against two bots | Full screen |
+| 2 | Teammates against two bots, or press **Y** in the lobby for a bot on each side | Side by side |
+| 3 | Two on Tide against one player and a bot on Coral | Two views above, one below |
+| 4 | Two players per team | Four equal views |
+
+Select Calm, Sport or Pro for the bots. Press **Menu / Start** to pause and **B** from pause to exit. If a controller disconnects, the match freezes. Press **A** on a replacement and **Menu / Start** to resume, or **X** on a remaining controller to let a bot take over. Both options keep the score and clock. Button names use the Xbox layout.
 
 [![Four independent cameras during a local game](docs/images/Split.webp)](https://nearbycoder.github.io/otter-rush/play/)
 
@@ -38,7 +43,7 @@ The native Unreal Engine project includes a local game launcher. The Mac develop
 
 1. Clone this repository or download the main branch and extract it.
 2. Double-click **Play Otter Rush.command**. If the engine lives outside the launcher's search paths, launch from Terminal with the engine root set as shown below. The first run builds the project module and may take several minutes while Metal shaders compile.
-3. Select **Solo 2v2** with Calm, Sport or Pro bots, or select **4P Split Screen** with four controllers. Choose **Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
+3. Select **Solo 2v2** with Calm, Sport or Pro bots, or select **Local Play** with one to four controllers. Choose **Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
 
 ```sh
 export UE_ROOT="$HOME/UnrealEngine-5.9.0"
@@ -95,7 +100,7 @@ CHECK_W=3840 CHECK_H=2160 Tools/check.sh
 Tools/check.sh -ReefRide -nosound
 ```
 
-The tests exercise four-player joins, simultaneous controls, disconnect recovery, rematches, 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer combines two AI rallies with staged starts and scripted inputs for the dive, save, jump and dome crossing. Gameplay runs in Unreal. The edit adds slow motion, side cameras, animated type and a separate illustrated title card. The playbook shows isolated moves, and the gallery includes gameplay with the HUD. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
+The tests exercise every combination of human and bot slots, one to four local views, simultaneous controls, disconnect recovery, rematches, 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer combines two AI rallies with staged starts and scripted inputs for the dive, save, jump and dome crossing. Gameplay runs in Unreal. The edit adds slow motion, side cameras, animated type and a separate illustrated title card. The playbook shows isolated moves, and the gallery includes gameplay with the HUD. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
 
 After editing the Blender scenes, run `Tools/art.sh`. Use `Tools/art.sh --shaders` for material-only changes. The optional `--regenerate` switch rebuilds both Blender scenes from their scripts and overwrites edits to those scenes.
 

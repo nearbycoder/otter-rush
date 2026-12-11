@@ -77,6 +77,8 @@ public:
     int LocalSeat=0;
     int Devices[4]={-1,-1,-1,-1};
     int OpenSeat() const;
+    unsigned JoinedMask() const;
+    int PlayerNumber(int Slot) const;
     bool SplitError=false;
 private:
     // One host owns the simulation, stadium and mixer. Additional controllers
@@ -96,6 +98,8 @@ private:
     void LostFocus();
     void LocalControls();
     void CreateViews();
+    void AssignViews();
+    void FillVacancies();
     void CloseViews();
     void LocalLenses(float Dt);
     void RunLocalTest();

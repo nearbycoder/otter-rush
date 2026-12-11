@@ -80,7 +80,7 @@ async function launch(){
       navigator.getGamepads=()=>pads
       await press(1,2)
       for(const i of [4,4,0,3])await press(i)
-      if(!el('go').hidden||document.querySelectorAll('#roster .ready').length!==3)throw Error('Invalid pad assignment')
+      if(el('go').hidden||document.querySelectorAll('#roster .ready').length!==3)throw Error('Invalid pad assignment')
       await press(1)
       await press(3,9)
       await press(0,3)
@@ -92,10 +92,25 @@ async function launch(){
       await press(5)
       await press(5,9)
       if(document.body.dataset.state!=='playing')throw Error('Controller rejoin failed')
+      await press(5,9)
+      await press(5,1)
+      for(const count of [1,2,3]){
+        await press(1,2)
+        if(!el('go').hidden)throw Error('Empty lobby allowed kickoff')
+        for(const i of [4,0,5].slice(0,count))await press(i)
+        if(count===2)await press(4,3)
+        if(el('go').hidden||document.querySelectorAll('#roster .ready').length!==count)throw Error('Bot fill failed')
+        await press(4,9)
+        const panes=document.querySelectorAll('.pane:not([hidden])')
+        if(panes.length!==count||document.body.dataset.state!=='playing')throw Error('Incorrect local view count')
+        if(count===2&&!panes[1].classList.contains('coral'))throw Error('Opponent assignment failed')
+        await press(4,9)
+        await press(4,1)
+      }
       return solo
     })()`,true)
     if(result[0]!=='paused'||!result[2])throw Error('Unexpected match state '+result)
-    console.log('Verified offline kickoff, pause, four controllers, camera switch and rejoin',result)
+    console.log('Verified offline kickoff, pause, one to four controllers, bot fill, camera switch and rejoin',result)
     app.exit(0)
   }
 }

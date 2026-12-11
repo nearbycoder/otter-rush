@@ -269,14 +269,14 @@ void ARushController::RunLocalTest()
     switch(++TestFrame)
     {
         case 30: Shot(TEXT("LocalTitle"));Tap(5,EKeys::Gamepad_FaceButton_Left);break;
-        case 33: Tap(5,Join);Tap(5,Join);Tap(3,Join);Tap(1,Join);Tap(5,Menu);break;
+        case 33: Tap(5,Join);Tap(5,Join);Tap(3,Join);Tap(1,Join);break;
         case 37:
             Test(Panel==EPanel::Lobby && OpenSeat()==3 && Devices[1]==3,TEXT("unique seats and join order"));
             Shot(TEXT("LocalLobby"));Tap(6,Join);break;
         case 41: Tap(1,Menu);break;
         case 49:
             Test(Game.local && Views.Num()==4 && Panel==EPanel::Play,TEXT("one match, four local players"));
-            if(Views.Num()!=4) {TestFrame=300;break;}
+            if(Views.Num()!=4) {TestFrame=380;break;}
             Game.phase=Rush::Phase::Live;Game.ball.height=105;
             break;
         case 74: Shot(TEXT("LocalMatch"));break;
@@ -289,6 +289,7 @@ void ARushController::RunLocalTest()
             break;
         case 90:
             Test(Game.players[0].guard>0 && Game.players[3].height>50 && Game.players[3].v.x< -200,TEXT("simultaneous block, jump and independent steering"));
+            Client->InputAxis(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(6),EKeys::Gamepad_LeftY,0.f,1.f/60,1,FPlatformTime::Cycles64()));
             Test(!Wide && Views[1]->Wide && !Views[2]->Wide && !Views[3]->Wide,TEXT("individual overhead camera"));break;
         case 107:
             Test(Game.players[2].down && Views[2]->View.z<0 && View.z>0,TEXT("underwater and surface cameras"));
@@ -316,8 +317,61 @@ void ARushController::RunLocalTest()
         case 168:
             Test(Panel==EPanel::Play && !Game.local,TEXT("solo after split screen"));
             Shot(TEXT("LocalSolo"));break;
+        case 171: Change(EPanel::Title);Tap(6,EKeys::Gamepad_FaceButton_Left);break;
+        case 174: Tap(6,Join);break;
+        case 177: Tap(6,Menu);break;
+        case 181:
+            Test(Game.humanMask==1 && Views.Num()==1,TEXT("one human gets the entire screen"));
+            Game.phase=Rush::Phase::Live;break;
+        case 196:
+            Test(!Game.players[0].v.length() && Game.players[1].v.length()>100 && Game.players[2].v.length()>100 && Game.players[3].v.length()>100,TEXT("three bots and one idle human"));
+            Tap(6,Menu);break;
+        case 199: Tap(6,Back);break;
+        case 202: Tap(3,EKeys::Gamepad_FaceButton_Left);break;
+        case 205: Tap(3,Join);Tap(5,Join);break;
+        case 208: Tap(5,Menu);break;
+        case 213:
+            Test(Views.Num()==2 && Game.humanMask==3,TEXT("two local teammates"));
+            Game.phase=Rush::Phase::Live;Game.elapsed=1;break;
+        case 232:
+            Test(Game.players[2].v.length()>100 && Game.players[3].v.length()>100,TEXT("two Coral bots"));
+            Shot(TEXT("BotsCoop"));Tap(3,Menu);break;
+        case 235: Tap(3,Back);break;
+        case 238: Tap(3,EKeys::Gamepad_FaceButton_Left);break;
+        case 241: Tap(3,Join);Tap(5,Join);break;
+        case 244: Tap(5,EKeys::Gamepad_FaceButton_Top);break;
+        case 247: Shot(TEXT("BotsLobby"));Tap(3,Menu);break;
+        case 251:
+            Test(Views.Num()==2 && Game.humanMask==5 && Views[1]->LocalSeat==2,TEXT("two opponents with independent cameras"));
+            Game.phase=Rush::Phase::Live;Game.elapsed=1;Tap(5,Join);break;
+        case 267:
+            Test(Game.players[2].height>80 && Game.players[1].v.length()>100 && Game.players[3].v.length()>100,TEXT("P2 controls Coral with a bot on each team"));
+            Shot(TEXT("BotsDuel"));break;
+        case 273: TestTime=Game.clock;Unplug(3);break;
+        case 278: Test(OpenSeat()==0 && Game.clock==TestTime,TEXT("only missing humans block resume"));Tap(5,EKeys::Gamepad_FaceButton_Left);break;
+        case 284:
+            Test(Views.Num()==1 && Game.humanMask==4 && LocalSeat==2 && Game.clock<TestTime,TEXT("bot takes over disconnected P1 without restarting"));
+            Tap(5,Menu);break;
+        case 288: Tap(5,Back);break;
+        case 292: Tap(5,EKeys::Gamepad_FaceButton_Left);break;
+        case 296: Tap(5,Join);Tap(6,Join);Tap(7,Join);break;
+        case 301: Tap(7,Menu);break;
+        case 310:
+            Test(Views.Num()==3 && Game.humanMask==7,TEXT("three local views"));
+            Game.phase=Rush::Phase::Live;Game.elapsed=1;break;
+        case 337:
+            Test(Game.players[3].v.length()>100 && !Game.players[2].v.length(),TEXT("only the last seat is a bot"));
+            Shot(TEXT("BotsThree"));break;
+        case 340: Unplug(7);Tap(1,Join);break;
+        case 345: Tap(1,Menu);break;
+        case 353:
+            Test(Devices[2]==1 && Devices[3]<0 && Game.humanMask==7 && Panel==EPanel::Play,TEXT("replacement takes the missing seat, leaving the bot alone"));
+            Tap(1,Menu);break;
+        case 357: Tap(1,Back);break;
+        case 363:
+            Test(Panel==EPanel::Title && LocalSeat==0 && Views.IsEmpty(),TEXT("return to title from three views"));break;
     }
-    if(TestFrame>172)
+    if(TestFrame>376)
     {
         UE_LOG(LogTemp,Display,TEXT("ReefLocal done | %d failures"),Failures);
         FPlatformMisc::RequestExitWithStatus(false,Failures?1:0);

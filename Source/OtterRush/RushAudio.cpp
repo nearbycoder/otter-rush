@@ -51,7 +51,7 @@ void ARushController::Commentary()
     if(!Thirty && !Game.overtime && Game.clock<=30) {Thirty=true;Call(7);}
     if(!Ten && !Game.overtime && Game.clock<=10) {Ten=true;Call(12);}
     bool High=false;
-    for(int i=0;i<(Game.local?4:1);i++) High|=Game.players[i].riding && Game.players[i].height>900;
+    for(int i=0;i<4;i++) if(Game.human(i)) High|=Game.players[i].riding && Game.players[i].height>900;
     if(High && !RideCalled) Call(4);
     RideCalled=High;
 }
@@ -99,8 +99,9 @@ void ARushController::SoundTick()
     }
     float Speed=0;
     bool Deep=true,OnGlass=false;
-    for(int i=0;i<(Game.local?4:1);i++)
+    for(int i=0;i<4;i++)
     {
+        if(!Game.human(i)) continue;
         const auto& Swimmer=Game.players[i];
         Deep&=Swimmer.down;
         OnGlass|=Swimmer.riding;

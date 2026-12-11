@@ -11,7 +11,8 @@ float state[Header+4*Stride], events[24*5];
 }
 
 #define EXPOSE(name) extern "C" __attribute__((export_name(#name)))
-EXPOSE(start) void start(int level,unsigned seed,int local) { game.start(level,seed,local); lenses={}; }
+EXPOSE(start) void start(int level,unsigned seed,unsigned seats) { game.start(level,seed,seats); lenses={}; }
+EXPOSE(lineup) void lineup(unsigned seats) { game.setLineup(seats); }
 EXPOSE(view) float* view(float dt,int wide,int snap,unsigned player) {
     if(player>=4) return nullptr;
     auto& lens=lenses[player];
@@ -23,7 +24,8 @@ EXPOSE(view) float* view(float dt,int wide,int snap,unsigned player) {
 EXPOSE(inputs) float* inputs() { return pads[0]; }
 EXPOSE(step) int step() {
     std::array<Input,4> moves{};
-    for(int i=0;i<(game.local?4:1);i++) {
+    for(int i=0;i<4;i++) {
+        if(!game.human(i)) continue;
         const auto* pad=pads[i];
         auto move=lenses[i].steer({pad[0],pad[1]},pad[3]!=0,game.phase==Phase::Live);
         int actions=int(pad[2]);

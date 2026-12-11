@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {loadMatch,tick} from './match.js'
+import {Gamepads} from './pads.js'
 const web=new URL('../docs/play/',import.meta.url)
 const bytes=file=>readFileSync(new URL(file,web))
 const wasm=bytes('match.wasm')
@@ -62,7 +63,34 @@ for(let level=0;level<3;level++){
   assert(goal&&g.blue!==g.orange)
   console.log('Finished WebAssembly match',level,g.blue,g.orange)
 }
-g.start(1,42,true)
+// Same-model controllers can have sparse indices. While paused only a
+// missing human can be replaced, including P2 on the opposite team.
+const lobby=new Gamepads()
+const devices=lobby.poll([0,null,2,3,4].map(index=>index===null?null:{index,id:'Test',connected:true,axes:[],buttons:[]}))
+lobby.join(devices[1]);lobby.join(devices[1])
+assert.equal(lobby.count,1)
+lobby.join(devices[0]);lobby.switchTeams()
+assert.equal(lobby.mask,5)
+lobby.remove(0)
+assert(lobby.missing([0,2]))
+lobby.join(devices[2],[0,2])
+assert.equal(lobby.seats[2],devices[2])
+lobby.join(devices[3])
+assert.equal(lobby.seats[1],devices[2])
+assert.equal(lobby.mask,7)
+for(const mask of [1,3,5,7,10,14]){
+  g.start(1,42,mask)
+  const controls=g.players.map((p,i)=>mask&(1<<i)?{x:0,y:0,taps:0,dive:false}:null)
+  for(let j=0;j<345;j++)g.stepLocal(controls)
+  for(let i=0;i<4;i++)assert.equal(Math.hypot(g.players[i].vx,g.players[i].vy)===0,!!controls[i])
+  assert.equal(g.seats.length,controls.filter(Boolean).length)
+}
+const oldClock=g.clock
+g.lineup(4)
+assert.deepEqual(g.seats,[2])
+for(let j=0;j<30;j++)g.stepLocal([null,null,{x:0,y:0,taps:0,dive:false},null])
+assert(g.clock<oldClock && g.players[3].vx!==0 && g.players[2].vx===0)
+g.start(1,42,15)
 const pads=g.players.map(()=>({x:0,y:0,taps:0,dive:false}))
 const views=g.players.map((p,i)=>[...g.view(0,true,i)])
 assert.equal(new Set(views.map(v=>v[3])).size,4)

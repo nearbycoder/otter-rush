@@ -107,14 +107,14 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
 @media(min-width:2100px) and (min-height:1150px){#card,#tools,dialog{zoom:1.5}#hud{--unit:min(1.65vw,3.1vh)}}
 @media(min-width:3100px) and (min-height:1800px){#card,#tools,dialog{zoom:2.25}}
 
-/* Seats in the lobby match their position on the shared screen. */
+/* Tide and Coral each have two roster slots. */
 #local{display:flex;margin:0 auto 10px;width:min(100%,324px);gap:.6em;text-transform:uppercase;font:var(--race);font-size:1.24em;letter-spacing:.03em;background:#062456f5;border:2px solid var(--mint);box-shadow:0 4px #021339;transform:skew(-6deg)}
 #local b{font-size:.82em;background:var(--mint);color:var(--deep);border-radius:50%;padding:.22em .38em}
 #local:hover{background:#164b86}
 #roster{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 auto 24px;max-width:380px}
 #roster>div,.badge{--team:#66ecff;--baseColor:#1045c4;font:var(--race);text-transform:uppercase;color:var(--team);border:2px solid var(--team);border-radius:14px;background:linear-gradient(120deg,#04153a,#052653ee)}
 #roster>div{padding:1em .25em;font-size:1.16em}
-#roster>div:nth-child(n+3),.pane:nth-child(n+3) .badge{--team:#ffac82;--baseColor:#cb2b3f}
+#roster>div:nth-child(n+3),.pane.coral .badge{--team:#ffac82;--baseColor:#cb2b3f}
 #roster b{display:block;font:800 .78em/1.25 Barlow,sans-serif;letter-spacing:.08em;color:white;margin-top:6px}
 #roster .ready,.badge{background:linear-gradient(120deg,var(--baseColor),#041a42 104%);color:white}
 .split #hud>:is(#view,#arrow,#you,#banner,#mapping,#touch,#meters,#locator){display:none}
@@ -145,4 +145,28 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
   .badge,.charge{left:6px}
   .split #score{font-size:10px}
   .split #message span{font-size:9px}
+}
+
+#panes[data-count="1"]{grid-template:1fr/1fr}
+#panes[data-count="2"]{grid-template-rows:1fr}
+#panes[data-count="3"] .pane:nth-child(3){grid-column:span 2}
+.split:has(#panes[data-count="1"]) #score,.split:has(#panes[data-count="2"]) #score{top:var(--top);transform:translateX(-50%);left:50%}
+.split:has(#panes[data-count="1"]) #pause{left:auto;right:var(--side);transform:none}
+.split:has(#panes[data-count="2"]) #pause{top:auto;bottom:var(--base)}
+#teams,#fill{display:flex;margin:0 auto 19px;padding:8px 20px;background:#072652;border:1px solid var(--mint);color:var(--mint)}
+#teams:hover,#fill:hover{background:#10458c;color:white}
+#fill{color:var(--yellow);border-color:var(--yellow)}
+#roster>div:not(.ready) b{color:#bbd4f2}
+#roster>div.lost b{color:var(--yellow)}
+[data-state=lobby] #roster{margin-bottom:15px}
+[data-state=lobby] h1{font-size:clamp(38px,5vw,62px)}
+[data-state=lobby] #copy{max-width:23em;min-height:2.7em}
+@media(max-height:700px){
+  [data-state=lobby] #copy{margin-bottom:9px}
+  [data-state=lobby] #roster>div{padding:.65em .2em}
+  [data-state=lobby] #difficulty,#teams{margin-bottom:12px}
+}
+@media(max-width:750px){
+  .split:has(#panes[data-count="2"]) #score{font-size:10px}
+  #panes[data-count="2"] .badge{top:5em}
 }

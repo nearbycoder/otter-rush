@@ -8,7 +8,7 @@ export async function loadMatch(bytes){
   const frame=new Float32Array(api.memory.buffer,api.read(),148)
   const players=Array.from({length:4},()=>({}))
   const pads=new Float32Array(api.memory.buffer,api.inputs(),16)
-  const game={players,me:players[0],ball:{},local:false,wide:false}
+  const game={players,me:players[0],ball:{},local:false,wide:false,seats:[0]}
   function read(){
     api.read()
     ;[game.phase,game.timer,game.clock,game.ot,game.blue,game.orange,game.scorer,game.age,game.touches,
@@ -21,11 +21,16 @@ export async function loadMatch(bytes){
     })
     return game
   }
-  game.start=(level,seed,local=false)=>{
-    game.local=local
+  game.lineup=mask=>{
+    game.local=!!mask
+    game.seats=[0,1,2,3].filter(i=>(mask||1)&(1<<i))
     pads.fill(0)
+    api.lineup(mask)
+  }
+  game.start=(level,seed,mask=0)=>{
+    game.lineup(mask)
     for(const p of players)p.wide=false
-    api.start(level,seed,+local)
+    api.start(level,seed,mask)
     return read()
   }
   const camera=new Float32Array(api.memory.buffer,api.view(0,0,1,0),7)
@@ -38,7 +43,7 @@ export async function loadMatch(bytes){
     step(emit)
   }
   game.stepLocal=(controllers,emit)=>{
-    for(let i=0;i<4;i++){
+    for(const i of game.seats){
       const pad=controllers[i]
       pads[4*i]=pad.x;pads[4*i+1]=pad.y;pads[4*i+2]=pad.taps|(pad.dive?4:0);pads[4*i+3]=+players[i].wide
     }

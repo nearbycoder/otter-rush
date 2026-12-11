@@ -23,7 +23,7 @@ const panes=pads.seats.map((_,i)=>{
   const badge=find('.badge'),you=find('.you')
   you.textContent='P'+(i+1)
   $('panes').append(pane)
-  return {badge,you,arrow:find('.arrow'),locator:find('.locator'),dashLabel:find('b'),
+  return {pane,badge,you,arrow:find('.arrow'),locator:find('.locator'),dashLabel:find('b'),
     dash:find('span:first-child i'),block:find('span:last-child i')}
 })
 const sound=new Sound(get,refresh)
@@ -48,20 +48,26 @@ function change(to){
   }
   body.classList.toggle('split',game.local)
   $('panes').hidden=!game.local
+  $('panes').dataset.count=game.seats.length
+  panes.forEach(({pane},i)=>{
+    pane.hidden=i>=game.seats.length
+    pane.classList.toggle('coral',game.seats[i]>=2)
+  })
+  $('teams').hidden=$('fill').hidden=true
   $('hud').hidden=!play
   $('crest').hidden=!menu
   $('loading').hidden=true
   $('local').hidden=!menu
   $('go').hidden=lobby
   $('guide').hidden=false
-  $('difficulty').hidden=!menu
+  $('difficulty').hidden=!menu&&!lobby
   $('leave').hidden=menu
   $('home').hidden=desktop||!menu
   $('quit').hidden=!desktop||!menu
   $('roster').hidden=true
   const result=game.blue>game.orange?'Tide wins!':'Coral wins!'
   $('title').textContent=menu?'Glasswater Cup':done?(game.local?result:game.blue>game.orange?'Victory!':'Defeat'):'Paused'
-  $('copy').textContent=menu?'Play solo with a bot on Tide or bring four controllers for local 2v2.':
+  $('copy').textContent=menu?'Play solo or bring up to four controllers. Bots fill open spots in every 2v2 match.':
     'Tide  '+game.blue+'   –   '+game.orange+'  Coral'+(done?'   •   '+game.touches+' touches   •   '+game.shots+' power hits   •   '+game.blocks+' blocks':'')
   $('go').textContent=to==='paused'?'Resume':done?'Rematch':'Play solo'
   if(lobby||(!play&&game.local))roster()
@@ -74,24 +80,47 @@ function lobby(){
   if(state==='menu'&&!help.open){sound.start();change('lobby')}
 }
 function roster(){
-  const joining=state==='lobby',ready=pads.ready
-  $('roster').hidden=!joining&&ready
-  $('go').hidden=!ready
-  if(joining||!ready){
+  const joining=state==='lobby',count=pads.count
+  const missing=game.local&&pads.missing(game.seats)
+  $('roster').hidden=!joining&&!missing
+  $('go').hidden=joining?!count:missing
+  $('teams').hidden=!joining||count!==2
+  $('fill').hidden=!missing||!count
+  if(joining||missing){
     label($('title'),joining?'Local 2v2':'Pad disconnected')
-    const count=pads.seats.filter(Boolean).length
-    label($('copy'),ready?'All four ready. Press Menu to play.':
-      count+'/4 ready · Press A on '+(joining?'each controller to join in order.':'a free controller to reclaim the open slot.'))
+    label($('copy'),missing?'Press A on a free controller to rejoin, or let a bot take over.':
+      !count?'Press A on each controller to join. Bots fill open spots.':
+      count===4?'All four ready. Press Menu to play.':
+      'A to join · Menu to start with '+(4-count)+(count===3?' bot':' bots')+'.')
+    let player=0
     pads.seats.forEach((pad,i)=>{
-      const el=$('roster').children[i]
+      const el=$('roster').children[i],team=i<2?'Tide':'Coral'
+      const lost=!pad&&!joining&&game.seats.includes(i)
       el.classList.toggle('ready',!!pad)
-      label(el.firstElementChild,pad?'Ready':joining?'Press A':'Reconnect')
+      el.classList.toggle('lost',lost)
+      label(el.firstElementChild,(pad||lost?'P'+(++player)+' · ':'')+team)
+      label(el.lastElementChild,pad?'Ready':lost?'Reconnect':'Bot')
     })
   }else{
     label($('title'),state==='paused'?'Paused':game.blue>game.orange?'Tide wins!':'Coral wins!')
     label($('copy'),'Tide  '+game.blue+'   –   '+game.orange+'  Coral   •   Menu to '+(state==='paused'?'resume':'replay')+'   •   B to exit')
   }
-  if(joining)label($('go'),'Start match')
+  if(joining){
+    label($('teams'),pads.seats[2]?'Y · Play as teammates':'Y · Play against each other')
+    label($('go'),'Start match')
+    $('difficulty').hidden=count===4
+  }
+}
+function switchTeams(){
+  if(state!=='lobby')return
+  pads.switchTeams()
+  roster()
+}
+function fill(){
+  if(!game.local||!pads.count||!pads.missing(game.seats))return
+  game.lineup(pads.mask)
+  snap=true
+  play()
 }
 function choose(index){
   level=(index+3)%3
@@ -100,10 +129,10 @@ function choose(index){
 function play(){
   if(help.open||!['menu','lobby','finished','paused'].includes(state))return
   const local=state==='lobby'||game.local
-  if(local&&!pads.ready)return
+  if(local&&(!pads.count||(game.local&&pads.missing(game.seats))))return
   sound.start()
   if(state!=='paused'){
-    game.start(level,crypto.getRandomValues(new Uint32Array(1))[0],local)
+    game.start(level,crypto.getRandomValues(new Uint32Array(1))[0],local?pads.mask:0)
     bank=ttl=0;snap=true
     sound.event(game,'count',-1)
   }
@@ -125,6 +154,8 @@ function toggleFull(){
   else document.documentElement.requestFullscreen?.().catch(()=>{})
 }
 $('local').onclick=lobby
+$('teams').onclick=switchTeams
+$('fill').onclick=fill
 $('go').onclick=play
 $('view').onclick=toggleView
 $('pause').onclick=pause
@@ -164,7 +195,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='Escape'&&state==='lobby'){e.preventDefault();change('menu');return}
     if(e.code==='Escape'&&state==='paused'){e.preventDefault();play()}
     if(e.code==='Enter'&&!e.target.closest('button,a')){e.preventDefault();play()}
-    if(state==='menu'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+    if((state==='menu'||state==='lobby')&&['ArrowLeft','ArrowRight'].includes(e.code)){
       e.preventDefault();choose(level+(e.code==='ArrowLeft'?-1:1))
     }
     return
@@ -226,7 +257,7 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>
 })
 window.addEventListener('gamepaddisconnected',e=>{
   pads.remove(e.gamepad.index)
-  if(game?.local&&!pads.ready)pause()
+  if(game?.local&&pads.missing(game.seats))pause()
 })
 function actions(p){
   return ((p.edge(2)||p.edge(7))?1:0)|(p.edge(0)?2:0)|(p.edge(5)?8:0)
@@ -234,7 +265,7 @@ function actions(p){
 function pad(){
   const devices=pads.poll(navigator.getGamepads?.()||[])
   padAxis=[0,0];padDive=false
-  if(game.local&&!pads.ready&&state==='playing')return pause()
+  if(game.local&&pads.missing(game.seats)&&state==='playing')return pause()
   if(document.hidden)return
   if(help.open){
     if(devices.some(p=>p.edge(0)||p.edge(1)))help.close()
@@ -242,20 +273,30 @@ function pad(){
   }
   if(state==='lobby'||game.local){
     if(state==='playing'){
-      if(pads.seats.some(p=>p.edge(9)))return pause()
-      pads.seats.forEach((pad,i)=>{
+      if(pads.seats.some(p=>p?.edge(9)))return pause()
+      for(const i of game.seats){
+        const pad=pads.seats[i]
         pad.taps|=actions(pad)
         if(pad.edge(3)){
           const p=game.players[i]
           p.wide=!p.wide;p.snap=true
         }
-      })
+      }
     }else{
+      const joining=state==='lobby'
       if(devices.some(p=>p.edge(1)))return change('menu')
-      const ready=pads.ready
-      for(const p of devices)if(p.edge(0))pads.join(p)
+      if(joining){
+        pads.compact()
+        if(devices.some(p=>p.edge(3)))switchTeams()
+        if(devices.some(p=>p.edge(14)))choose(level-1)
+        if(devices.some(p=>p.edge(15)))choose(level+1)
+      }else if(pads.missing(game.seats)&&pads.seats.some(p=>p?.edge(2)))return fill()
+      // A joins in the lobby. Only Start can kick off, so a second press
+      // cannot accidentally launch while the other players are joining.
+      const resume=!joining&&!pads.missing(game.seats)
+      for(const p of devices)if(p.edge(0))pads.join(p,joining?null:game.seats)
       roster()
-      if(ready&&pads.seats.some(p=>p.edge(9)||p.edge(0)))play()
+      if(pads.seats.some(p=>p?.edge(9)||(resume&&p?.edge(0))))play()
     }
     return
   }
@@ -301,9 +342,9 @@ function hud(){
   label(message.firstElementChild,ready?String(Math.ceil(game.timer)):goal?game.scorer?'Coral scores!':'Tide scores!':game.age<.6?'Go!':'')
   label(message.lastElementChild,ready?game.ot?'Sudden death':game.local?'Attack the opposite color':'Attack the orange net':'')
   if(game.local){
-    game.players.forEach((p,i)=>{
-      const pane=panes[i],bonus=p.surge>0&&!p.dash
-      label(pane.badge,'P'+(i+1)+' · '+(i<2?'Tide':'Coral')+(p.wide?' / Wide':p.down?' / Dive':p.ride?' / Ride':''))
+    game.seats.forEach((seat,i)=>{
+      const p=game.players[seat],pane=panes[i],bonus=p.surge>0&&!p.dash
+      label(pane.badge,'P'+(i+1)+' · '+(seat<2?'Tide':'Coral')+(p.wide?' / Wide':p.down?' / Dive':p.ride?' / Ride':''))
       label(pane.dashLabel,bonus?'Surge':'Dash')
       pane.dash.style.transform='scaleX('+(bonus?1:Math.max(0,1-p.cool/1.16))+')'
       pane.block.style.transform='scaleX('+Math.max(0,1-p.blockCool/1.45)+')'
@@ -324,10 +365,8 @@ function hud(){
   markers(p,b,0,game.wide,goal,$('arrow'),$('locator'),$('you'))
 }
 function markers(p,b,i,wide,goal,arrow,locator,you){
-  const scale=game.local?.5:1
   const pad=game.local?35:90
-  const {x,y,radius,behind}=model.project(b.x,b.y,b.z,i)
-  const w=innerWidth*scale,h=innerHeight*scale
+  const {x,y,radius,behind,w,h}=model.project(b.x,b.y,b.z,i)
   const off=behind||x<20||x>w-20||y<26||y>h-26||(!game.local&&y<75&&Math.abs(w/2-x)<190)
   arrow.hidden=!off||goal
   locator.hidden=off||goal||!p.down||wide
@@ -356,7 +395,7 @@ function frame(at){
       const live=game.phase===1
       if(game.local){
         game.stepLocal(pads.seats,effect)
-        if(live)for(const pad of pads.seats)pad.taps=0
+        if(live)for(const i of game.seats)pads.seats[i].taps=0
       }else{
         game.step(x,y,taps|actions,effect)
         if(live)taps=0
@@ -390,7 +429,7 @@ async function boot(){
   pool.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
   pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
-  ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm?v=3').then(loadMatch)])
+  ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm?v=5').then(loadMatch)])
   model.resolution(pixelMode)
   change('menu')
   frame(performance.now())

@@ -32,11 +32,16 @@ void Match::emit(Effect kind,Vec p,float z,int actor)
 {
     if(count<int(events.size())) events[count++]={kind,p,z,actor};
 }
-void Match::start(int level,unsigned randomSeed,bool fourPlayers)
+void Match::setLineup(unsigned seats)
+{
+    local=(seats&15u)!=0;
+    humanMask=local ? seats&15u : 1u;
+}
+void Match::start(int level,unsigned randomSeed,unsigned localSeats)
 {
     *this=Match{};
     difficulty=std::clamp(level,0,2);
-    local=fourPlayers;
+    setLineup(localSeats);
     seed=randomSeed;
     kickoff();
 }
@@ -66,7 +71,7 @@ Input Match::bot(int i) const
     const auto& a=players[i];
     const auto& mate=players[i^1];
     float s=side(i), dist=(a.p-ball.p).length(), other=(mate.p-ball.p).length();
-    float skill=i<2?.65f:float(difficulty)*.5f;
+    float skill=humanMask==1 && i<2?.65f:float(difficulty)*.5f;
     // Lead the moving ball, but commit to the near post if a shot is incoming.
     // Move under the descending arc instead of chasing the shadow of a high ball.
     float flight=(ball.rise+std::sqrt(std::max(0.f,ball.rise*ball.rise+2*1450*(ball.height-320))))/1450;
@@ -79,7 +84,7 @@ Input Match::bot(int i) const
     Vec towards=(intercept-a.p).unit();
     bool threat=ball.p.x*s<-1660 || (ball.v.x*s<-790 && ball.p.x*s<605);
     float bias=(i%2?95.f:-95.f);
-    bool chase=dist+bias<other || dist<495 || (i==1 && players[0].v.length()<45 && elapsed>1.5f);
+    bool chase=dist+bias<other || dist<495 || (human(i^1) && mate.v.length()<45 && elapsed>1.5f);
     Vec target;
     if(!chase)
     {
@@ -106,7 +111,7 @@ Input Match::bot(int i) const
     const float approach=out.move.dot(shot);
     out.burst=chase && dist<455+skill*211 && approach>.3f && dist>70
         && std::abs(ball.height-a.centerZ())<223 && (a.height<40 || a.rise<420 || a.breach>0);
-    if(elapsed<2.4f && i>=2 && difficulty<2) out.burst=false;
+    if(elapsed<2.4f && (humanMask!=1 || i>=2) && difficulty<2) out.burst=false;
     float arrival=std::clamp((dist-160)/1420,.08f,.65f);
     float vertical=ball.height+arrival*(ball.rise-725*arrival);
     out.jump=chase && dist<916 && vertical>327 && vertical<892 && !a.down && a.height<6 && a.jumpDelay<=0;
@@ -233,7 +238,7 @@ void Match::swim(int i,Input cmd)
         if(a.height>86) a.flip=.50f;
         emit(Effect::Dash,a.p,a.height,i);
     }
-    float speed=(human(i)?1330.f:(i==1?1005.f:839.f+difficulty*140))*(a.down?1.43f:1.f);
+    float speed=(human(i)?1330.f:(humanMask==1 && i==1?1005.f:839.f+difficulty*140))*(a.down?1.43f:1.f);
     float traction=a.height>18?(stick.length()>.05f?3.1f:1.18f):(stick.length()>.05f?10.6f:3.3f);
     // A light sideways correction in flight, with less loss of forward momentum.
     // Keep the committed dash and all computer-controlled trajectories intact.
@@ -505,7 +510,7 @@ void Match::advance(std::array<Input,4> moves,bool autopilot)
     }
     elapsed+=Step;
     decay(clock);
-    if(!local) for(int i=autopilot?0:1;i<4;i++) moves[i]=bot(i);
+    for(int i=0;i<4;i++) if(autopilot || !human(i)) moves[i]=bot(i);
     for(int i=0;i<4;i++) swim(i,moves[i]);
     resolvePairs();
     auto& b=ball;

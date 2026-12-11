@@ -55,9 +55,22 @@ void ARushController::Unplug(int Device)
         }
     }
 }
+unsigned ARushController::JoinedMask() const
+{
+    unsigned Mask=0;
+    for(int i=0;i<4;i++) if(Devices[i]>=0) Mask|=1u<<i;
+    return Mask;
+}
+int ARushController::PlayerNumber(int Slot) const
+{
+    unsigned Mask=Game.local?Game.humanMask:JoinedMask();
+    return FMath::CountBits(Mask&((1u<<Slot)-1))+1;
+}
 int ARushController::OpenSeat() const
 {
-    for(int i=0;i<4;i++) if(Devices[i]<0) return i;
+    // Bots are only available to join before kickoff. During a match, a
+    // replacement controller goes directly to a disconnected human's seat.
+    for(int i=0;i<4;i++) if(Devices[i]<0 && (!Game.local || Game.human(i))) return i;
     return -1;
 }
 bool ARushController::OnPadAxis(FInputKeyEventArgs& Event,float& Value,float&,int32&)
@@ -84,10 +97,11 @@ bool ARushController::OnPadKey(FInputKeyEventArgs& Event)
 
 void ARushController::CreateViews()
 {
-    if(OpenSeat()!=-1 || Panel!=EPanel::Lobby) return;
+    const int Count=FMath::CountBits(JoinedMask());
+    if(!Count || Panel!=EPanel::Lobby) return;
     SoloWide=Wide;
     Views.Add(this);
-    for(int i=1;i<4;i++)
+    for(int i=1;i<Count;i++)
     {
         auto* Player=Cast<ARushController>(UGameplayStatics::CreatePlayer(this,i,true));
         if(!Player || !Player->RigCamera)
@@ -97,14 +111,40 @@ void ARushController::CreateViews()
             SplitError=true;
             return;
         }
-        Player->LocalSeat=i;
         Views.Add(Player);
     }
-    Wide=false;
+    AssignViews();
     Pool->SetMaterial(0,Water);
     Water->SetScalarParameterValue(TEXT("SplitPlay"),1);
     ClearPool->SetVisibility(true);
     StartRound();
+}
+void ARushController::AssignViews()
+{
+    int Index=0;
+    for(int i=0;i<4;i++)
+    {
+        if(Devices[i]<0) continue;
+        auto& Player=Views[Index++];
+        Player->LocalSeat=i;
+        Player->Wide=false;
+        Player->View={};
+        Player->Snap=true;
+    }
+    while(Views.Num()>Index)
+    {
+        auto* Player=Views.Last().Get();
+        Views.Pop();
+        UGameplayStatics::RemovePlayer(Player,true);
+    }
+}
+void ARushController::FillVacancies()
+{
+    if(!Game.local || OpenSeat()<0 || !JoinedMask()) return;
+    Game.setLineup(JoinedMask());
+    AssignViews();
+    if(Panel==EPanel::Results) StartRound();
+    else {Change(EPanel::Play);Snap=true;}
 }
 void ARushController::CloseViews()
 {
@@ -112,6 +152,7 @@ void ARushController::CloseViews()
     {
         for(int i=Views.Num()-1;i>0;i--) UGameplayStatics::RemovePlayer(Views[i],true);
         Views.Reset();
+        LocalSeat=0;
         HiddenPrimitiveComponents.Reset();
         Water->SetScalarParameterValue(TEXT("SplitPlay"),0);
         ClearPool->SetVisibility(false);
@@ -127,16 +168,30 @@ void ARushController::LocalControls()
 {
     TArray<FPadPress> ButtonsDown=MoveTemp(Presses);
     if(Panel==EPanel::Title) {Act(5);return;}
-    const bool Ready=OpenSeat()<0;
+    const bool Lobby=Panel==EPanel::Lobby;
     const bool Playing=Panel==EPanel::Play;
+    const bool Missing=Game.local && OpenSeat()>=0;
+    if(Lobby && JoinedMask()!=5)
+    {
+        // Compact gaps left by a controller leaving before kickoff.
+        int Next=0;
+        for(int Id:Devices) if(Id>=0) Devices[Next++]=Id;
+        while(Next<4) Devices[Next++]=-1;
+    }
     bool Confirm=WasInputKeyJustPressed(EKeys::Enter);
     bool Menu=WasInputKeyJustPressed(EKeys::P);
     bool Back=WasInputKeyJustPressed(EKeys::Escape);
-    if(Panel==EPanel::Lobby && WasInputKeyJustPressed(EKeys::LeftMouseButton))
+    bool Switch=false,Fill=false;
+    if(Lobby && WasInputKeyJustPressed(EKeys::LeftMouseButton))
     {
         float X,Y;
         if(GetMousePosition(X,Y)) for(auto& Button:Buttons)
-            if(Button.Has({X/Scale,Y/Scale})) {Confirm|=Button.Index==0;Back|=Button.Index==1;}
+            if(Button.Has({X/Scale,Y/Scale}))
+            {
+                Confirm|=Button.Index==0;
+                Back|=Button.Index==1;
+                Switch|=Button.Index==2;
+            }
     }
     for(const auto& Press:ButtonsDown)
     {
@@ -146,6 +201,7 @@ void ARushController::LocalControls()
         if(!Playing && Key==EKeys::Gamepad_FaceButton_Right) Back=true;
         if(i==4)
         {
+            if(Lobby && JoinedMask()==5 && Key==EKeys::Gamepad_FaceButton_Bottom) Swap(Devices[1],Devices[2]);
             const int Free=OpenSeat();
             if(!Playing && Free>=0 && Key==EKeys::Gamepad_FaceButton_Bottom)
             {
@@ -157,7 +213,11 @@ void ARushController::LocalControls()
         if(Key==EKeys::Gamepad_Special_Right) Menu=true;
         if(!Playing)
         {
-            Confirm|=Key==EKeys::Gamepad_FaceButton_Bottom;
+            Confirm|=!Lobby && Key==EKeys::Gamepad_FaceButton_Bottom;
+            Switch|=Lobby && Key==EKeys::Gamepad_FaceButton_Top;
+            Fill|=Missing && Key==EKeys::Gamepad_FaceButton_Left;
+            if(Lobby && Key==EKeys::Gamepad_DPad_Left) Level=(Level+2)%3;
+            if(Lobby && Key==EKeys::Gamepad_DPad_Right) Level=(Level+1)%3;
             continue;
         }
         auto& Move=Commands[i];
@@ -166,29 +226,33 @@ void ARushController::LocalControls()
         Move.block|=Key==EKeys::Gamepad_RightShoulder;
         if(Key==EKeys::Gamepad_FaceButton_Top)
         {
-            Views[i]->Wide=!Views[i]->Wide;
-            Views[i]->Snap=true;
+            auto& Player=Views[PlayerNumber(i)-1];
+            Player->Wide=!Player->Wide;
+            Player->Snap=true;
         }
     }
     if(!Playing)
     {
+        if(Switch && FMath::CountBits(JoinedMask())==2) Swap(Devices[1],Devices[2]);
         if(Back) Change(EPanel::Title);
-        else if(Ready && (Menu || Confirm))
+        else if(Fill) FillVacancies();
+        else if(!Missing && (Menu || Confirm))
         {
-            if(Panel==EPanel::Lobby) CreateViews();
+            if(Lobby) CreateViews();
             else if(Panel==EPanel::Results) StartRound();
             else Change(EPanel::Play);
         }
         return;
     }
-    if(!Ready || Menu || Back) {Change(EPanel::Paused);return;}
-    for(int i=0;i<4;i++)
+    if(Missing || Menu || Back) {Change(EPanel::Paused);return;}
+    for(auto& Player:Views)
     {
+        int i=Player->LocalSeat;
         auto& Device=Pads.FindOrAdd(Devices[i]);
         Rush::Vec Move=Device.Stick;
         float Length=Move.length();
         Move=Length>.16f?Move.unit()*FMath::Min(1.f,(Length-.16f)/.82f):Rush::Vec{};
-        Commands[i].move=Views[i]->View.steer(Move,Views[i]->Wide,Game.phase==Rush::Phase::Live);
+        Commands[i].move=Player->View.steer(Move,Player->Wide,Game.phase==Rush::Phase::Live);
         Commands[i].dive=Device.Dive || Device.Trigger;
     }
 }
@@ -202,7 +266,8 @@ void ARushController::LocalLenses(float Dt)
         Player->Snap=false;
         const FVector Eye(Lens.pos.x,Lens.pos.y,Lens.z+FMath::Sin(Age*84)*Shake);
         Player->RigCamera->SetActorLocationAndRotation(Eye,FRotator(Lens.pitch,Lens.yaw,Lens.roll));
-        const float Extra=FMath::Max(1.f,(Width/Height)/(16.f/9.f));
+        const float Aspect=(Width/Height)*(Views.Num()==2?.5f:Views.Num()==3 && Player==Views.Last()?2.f:1.f);
+        const float Extra=FMath::Max(1.f,Aspect/(16.f/9.f));
         const float Fov=FMath::RadiansToDegrees(2*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Lens.fov*.5f))*Extra));
         Player->RigCamera->GetCameraComponent()->SetFieldOfView(Fov);
         // Hide just one of the two surfaces per view. A submerged camera

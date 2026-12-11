@@ -517,7 +517,7 @@ void ARushController::Receive(const Rush::Event& E)
     else if(!Filming)
     {
         if(E.kind==Whistle) Call(Game.overtime?8:(Game.elapsed>0?11:1),true);
-        if(E.actor>=0 && (Game.local || E.actor==0))
+        if(E.actor>=0 && Game.human(E.actor))
         {
             if(E.kind==Power) Call(5);
             if(E.kind==Smash) Call(26);
@@ -585,7 +585,7 @@ void ARushController::Change(EPanel Next)
 }
 void ARushController::StartRound()
 {
-    Game.start(Level,static_cast<unsigned>(Rand.RandRange(1,65000)),Views.Num()==4);
+    Game.start(Level,static_cast<unsigned>(Rand.RandRange(1,65000)),Views.IsEmpty()?0:JoinedMask());
     for(auto& Player:Views) {Player->View={};Player->Snap=true;}
     Thirty=Ten=RideCalled=false;Speech=-1;NextSpeech=0;
     Intro=(InputTest || Game.local)?0:1.53f; View={};
