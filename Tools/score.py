@@ -1,5 +1,5 @@
-"""Glasswater • original 120 BPM, 19-bar trailer cue + one second tail.
-Requires NumPy. All instruments and effects are synthesized here, without samples."""
+"""High Water, 160 BPM. Recut the in-game theme around the gameplay and commentary."""
+import struct, json
 from pathlib import Path
 import numpy as np
 import wave
@@ -7,7 +7,7 @@ from math import pi
 saved=Path(__file__).resolve().parents[1]/'Saved'
 saved.mkdir(exist_ok=True)
 rate=48000
-n=39*rate
+n=30*rate
 rng=np.random.default_rng(224)
 dry=np.zeros((n,2))
 music=np.zeros_like(dry)
@@ -58,101 +58,97 @@ def bass(at,m,d):
     p=note(m)*t+.15*(1-np.exp(-t*83))
     x=tone(p)+.33*tone(2*p)+.18*tone(3*p)+.11*tone(4*p)*np.exp(-13*t)
     put(at,np.tanh(x*1.5)*env(t,.006,.036),.315)
-def keys(at,m,d,vol,pan,pluck=False):
-    t=span(d)
-    p=note(m)*t
-    z=tone(p+.25*tone(p*2.003)*np.exp(-12*t))
-    z+=.32*tone(2*p)*np.exp(-3*t)+.19*tone(3.008*p)*np.exp(-7*t)
-    put(at,z*env(t,.004,.119)*np.exp(-(6.4 if pluck else 1.9)*t),vol,pan,music,.8)
-def lead(at,m,d,vol=.137):
-    t=span(d)
-    p=note(m)*t-.32*(1-np.exp(-t*66))+.043*tone(5.5*t)*np.minimum(1,t*4)
-    for sign in [-1,1]:
-        a=p*(1+sign*.0027)
-        x=tone(a)+.38*tone(a*2)+.2*tone(a*3)+.08*tone(a*5)
-        x=x*.71+tone(p)*.52
-        put(at,np.tanh(x*1.28)*env(t,.012,.077)*(.75+.25*np.exp(-5*t)),vol*.7,.52*sign,music,.64)
-def pad(at,chord,duration=2.23,level=.032):
-    t=span(duration)
-    for i,m in enumerate(chord):
-        p=t*note(m)
-        for side in [-1,1]:
-            q=p*(1+side*.0035)+rng.random()
-            v=sum(tone(q*k)/k**1.4 for k in range(1,7))
-            put(at,v*env(t,.093,.41),level,.72*side,music,.27)
 def boom(at):
     t=span(1.49)
     put(at,tone(41.2*t+2.2*(1-np.exp(-t*7)))*np.exp(-2.3*t)*env(t,.002,.23),.49,0,dry)
     sweep(at,1.4,False,.067)
-# E minor, C major 9, G6, D sus4. The inverted top notes keep the hook continuous.
-chords=[[55,59,62,66],[52,55,59,62],[50,55,59,64],[54,57,62,64]]
-roots=[28,24,31,26]
-order=[0,1,3,0,1,2,3,0,2,3,0,1,2,0,3,1,2,3,0]
-motif=[
-    [(0,76,2), (3,79,1),(4,83,3),(8,81,2),(11,79,1),(12,76,3)],
-    [(0,74,2),(3,76,2),(6,79,3),(10,76,2),(12,74,3)],
-    [(0,71,2),(2,74,2),(5,79,3),(8,81,2),(11,83,4)],
-    [(0,81,3),(4,78,2),(7,74,1),(9,76,3),(13,71,2)]
-]
-for bar,ci in enumerate(order):
-    at=bar*2
-    ch=chords[ci]
-    pad(at,ch,2.9 if bar==18 else 2.25,.045 if bar==18 else .028)
-    if bar in [0,1,2,7,18]:
-        for k in range(8 if bar!=18 else 4):
-            keys(at+k*.25,ch[[0,1,3,2,1,3,2,1][k]]+12,.68,.095,(-1)**k*.45,True)
-    if bar in [0,7,18]:
-        bass(at,roots[ci],1.7)
-        boom(at)
-    if bar==1:
-        kick(2,.9);snare(2.5,.7); kick(3,.85);snare(3.5,.86)
-    if bar==2:
-        for i in range(12):
-            snare(at+(i*.25 if i<4 else 1+(i-4)*.125),.29+.05*i)
-    if bar in [3,4,5,6,8,9,10,11,12,13,14,15,16,17]:
-        for b in range(4):
-            tm=at+.5*b
-            if bar!=17 or b<3:kick(tm)
-            if b%2:snare(tm)
-            hat(tm+.25,True)
-            hat(tm+.125)
-            if b%2==1:hat(tm+.388)
-        if bar in [4,9,13]:kick(at+1.81,.68)
-        for step,length,up in [(0,3,0),(3,1,12),(5,2,0),(7,1,7),(8,3,0),(11,2,12),(14,2,0)]:
-            bass(at+step*.125,roots[ci]+up,length*.125)
-        for j in [0,3,6,10,12]:
-            for z,m in enumerate(ch):keys(at+j*.125,m,.36,.052,z*.25-.37,True)
-        phrase=(bar-3)%4 if bar<8 else ((bar-8+1)%4 if bar<15 else bar-15)
-        for s,m,k in motif[phrase]:
-            if bar==17 and s>=10:continue
-            lead(at+s*.125,m,k*.125+.05)
-            if bar>=8: keys(at+s*.125,m-12,k*.125+.09,.071,.38)
-    if bar in [3,8,11,15]:sweep(at,1.6,False,.078)
-for at,d in [(1,1),(4,2),(13,1.3),(15,1),(18.0,1),(20.5,1.5),(28.5,1.5),(35.1,.9)]:sweep(at,d,True,.089)
-for at in [4,4.5,5,5.5,14.4,17.5,20.05,34.5,36]:kick(at,.84)
-for i,nt in enumerate([76,79,83,88]):
-    lead(36+i*.116,nt,.32 if i<3 else 1.2,.135)
-    keys(36+i*.116,nt-12,1.8,.132,i*.42-.64)
-for sec,gain in [(.1875,.173),(.375,.25),(.5625,.135),(.75,.103),(1.125,.066)]:
-    shift=round(rate*sec)
-    music[shift:]+=gain*echo[:-shift,::-1]
-for i in range(13):
-    delay=round(rate*(.021+i*.008+rng.uniform(0,.003)))
-    music[delay:]+=(.066*np.exp(-.128*i))*echo[:-delay,::(-1 if i%2 else 1)]
-duck=(1-.68*np.exp(-np.mod(time,.5)*14))
-mix=music*duck[:,None]+dry
-# Store the separate master and blend in the captured water, hits and goal calls.
-def save(name,arr):
-    with wave.open(str(saved/name),'wb') as out:
-        out.setparams((2,2,rate,n,'NONE',''))
-        stereo=np.tanh(arr*1.15)*np.clip((39-time[:,None])/.9,0,1)
-        out.writeframes((stereo*30900).astype('<i2').tobytes())
-save('Glasswater.wav',mix)
-pcm=saved/'Rush.pcm'
-if pcm.exists() and pcm.stat().st_size==4*n:
-    fx=np.fromfile(pcm,dtype='<i2').reshape(-1,2)/32768
-    # Let commentary come forward for the welcome, kickoff, goals and wall ride.
-    duck=np.ones_like(time)
-    for start,end in [(.13,2.22),(6.45,7.82),(14.3,15.7),(20,21.7),(23.33,25.5),(34.4,35.93),(36,37.5)]:
-        duck=np.minimum(duck,1-.53*np.clip(np.minimum((time-start+.14)/.17,(end+.29-time)/.31),0,1))
-    save('TrailerMix.wav',mix*.95*duck[:,None]+fx*1.32)
+# Sample-accurate edit of the original game performance and the stadium score.
+with (saved.parent/'Content/Sound/Glasswater.bank').open('rb') as file:
+    assert file.read(4)==b'OTR2'
+    clips=[]
+    for i in range(40):
+        size=struct.unpack('<i',file.read(4))[0]
+        clips.append(np.frombuffer(file.read(size*2),dtype='<i2')/32768)
+track=clips[5].reshape(-1,2)
+for bar,src in enumerate([4,5,6,7,8,9,10,11,4,5,6,7,0,1,2,3,8,9,10,11]):
+    count=round(rate*1.5)
+    at=bar*1.5
+    i=bar*count
+    fade=round(.016*rate)
+    seg=track[(src*count+np.arange(-fade,count))%len(track)].copy()
+    if bar:
+        alpha=np.linspace(0,1,fade)[:,None]
+        music[i-fade:i]=music[i-fade:i]*(1-alpha)+seg[:fade]*alpha
+    music[i:i+count]=seg[fade:]
+    if bar in [0,1,3,5,8,11,12,16,18]:boom(at)
+    if bar not in [4,8,15,19]:
+        for step in [0,10] if bar%2 else [0,6,10,14]:
+            kick(at+step*.09375,.58 if step==0 else .32)
+        for step in [4,12]:snare(at+step*.09375,.58)
+        for step in [2,6,10,14]:hat(at+step*.09375)
+    if bar in [2,7,10,14,17]:
+        for i in range(8):
+            snare(at+.75+i*.09375,.1+i*.065)
+        sweep(at+.57,.93,True,.08)
+    if bar in [0,3,5,11,16,18]:
+        sweep(at,1.16,False,.075)
+        bass(at,33,1.02)
+for t in (.42,1.5,5.57,7.46,9.76,10.88,13.35,15.95,19.6,21.95,24.83,25.8,27):
+    kick(t,.74)
+    sweep(t-.22,.21,True,.071)
+for sec,gain in [(.047,.14),(.14,.11),(.28125,.19),(.5625,.09)]:
+    delay=round(sec*rate)
+    dry[delay:]+=gain*echo[:-delay,::-1]
+depth=np.clip(np.minimum((time-6.27)*8,(7.45-time)*11),0,1)
+for ch in range(2):
+    soft=np.convolve(music[:,ch],np.ones(52)/52,mode='same')
+    music[:,ch]=(1-depth)*music[:,ch]+depth*.61*soft
+breaks=np.ones(n)
+for at,end in [(1.18,1.5),(4.14,4.5),(10.77,10.93),(12.95,13.47),(16.14,16.5),(23.53,24),(25.43,25.91),(26.7,27)]:
+    breaks=np.minimum(breaks,1-.91*np.clip(np.minimum((time-at+.085)/.085,(end-time)/.035),0,1))
+mix=music*breaks[:,None]*1.54+dry*.56
+# The VO takes are original ElevenLabs recordings. Use breaths and impact pauses
+# to make room for the drums rather than dropping the whole bed between cuts.
+vo=np.zeros(n)
+duck=np.ones(n)
+def line(at,index,left=0,right=None,speed=1.045):
+    x=clips[index][round(rate*left):round(rate*right) if right else None]
+    x=np.interp(np.arange(0,len(x)-1,speed),np.arange(len(x)),x)
+    i=round(at*rate)
+    x=x[:n-i]
+    x=x*env(np.arange(len(x))/rate,.008,.022)
+    vo[i:i+len(x)]+=np.tanh(x*1.41)
+    duck[i:i+len(x)]=.66
+line(.10,38,0,1.25)
+line(1.60,38,1.49,3.12)
+line(3.10,38,3.42,5.72)
+line(5.91,25)
+line(7.32,26)
+line(9.98,38,9.83,11.65)
+line(12.88,38,11.64)
+line(16.61,30)
+line(21.68,39,3.78,7.82,1.09)
+line(25.53,32,0,None,1.17)
+line(27.15,39,10.2,11.55)
+line(28.34,39,12.02)
+# Short stereo slap delays and diffuse arena tails keep the announcer in the room.
+speech=np.column_stack([vo,vo])
+for j in range(22):
+    d=round(rate*(.042+j*.012+rng.uniform(0,.008)))
+    speech[d:,j%2]+=vo[:-d]*(.12*np.exp(-.126*j))
+ramp=np.cumsum(np.pad(duck,(2400,2400),mode='edge'))
+duck=(ramp[4800:]-ramp[:-4800])/4800
+pcm=np.fromfile(saved/'Rush.pcm',dtype='<i2').reshape(-1,2)/32768
+cuts=json.loads((saved.parent/'Tools/cuts.json').read_text())
+pieces=[]
+for source,count,kind in cuts:
+    fx=pcm[source*800:(source+count)*800].copy()
+    fx*=env(np.arange(len(fx))/rate,.016,.03)[:,None]
+    pieces.append(fx)
+game=np.vstack(pieces)
+assert game.shape==(n,2)
+master=mix*duck[:,None]+speech*.91+game*.67
+master=np.tanh(master*1.19)*np.clip((30-time[:,None])/.53,0,1)
+with wave.open(str(saved/'TrailerMix.wav'),'wb') as out:
+    out.setparams((2,2,rate,n,'NONE',''))
+    out.writeframes((master*31600).astype('<i2').tobytes())

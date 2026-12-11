@@ -9,7 +9,7 @@ void ARushController::LoadSoundbank()
     TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Name));
     if(!File) { UE_LOG(LogTemp,Error,TEXT("Missing Glasswater sound bank")); return; }
     uint32 Header=0; *File<<Header;
-    if(Header!=0x3152544f) return;
+    if(Header!=0x3252544f) return;
     for(auto& Clip:Clips)
     {
         int32 N=0; *File<<N;
@@ -18,7 +18,7 @@ void ARushController::LoadSoundbank()
         File->Serialize(Clip.GetData(),N*2);
     }
     SoundReady=File->AtEnd() && !File->IsError();
-    UE_LOG(LogTemp,Display,TEXT("Glasswater audio | %d music loops | %d calls | loaded=%d"),8,15,SoundReady);
+    UE_LOG(LogTemp,Display,TEXT("Glasswater audio | %d music loops | %d calls | loaded=%d"),8,32,SoundReady);
 }
 void ARushController::NextSong()
 {
@@ -27,7 +27,7 @@ void ARushController::NextSong()
 }
 void ARushController::Call(int Id,bool Priority)
 {
-    if(!SoundReady || Muted || Id<0 || Id>=15) return;
+    if(CleanFilm || !SoundReady || Muted || Id<0 || Id>=32) return;
     if(!Priority && (Speech>=0 || Beat<NextSpeech)) return;
     Speech=Id; VoiceIndex=0;
     NextSpeech=Beat+Clips[8+Id].Num()+48000*(Priority?2:5);
@@ -55,9 +55,18 @@ void ARushController::Commentary()
     if(!Riding()) RideCalled=false;
 }
 
-void ARushController::Sound(int Cue,float Gain)
+void ARushController::Sound(int Cue,float Gain,float Pan)
 {
-    if(!Muted && Voices.Num()<24) Voices.Add({Cue,0,Gain});
+    if(Muted) return;
+    using enum Rush::Effect;
+    auto Kind=Rush::Effect(Cue);
+    if(Kind==Block || Kind==Power || Kind==Smash || Kind==Goal || Kind==Post)
+    {
+        Cheers=Kind==Goal?1.f:FMath::Max(Cheers,Kind==Post?.3f:.65f);
+        ImpactDip=.32f;
+    }
+    float Variation=Kind==Whistle || Kind==Count || Kind==Goal?1.f:Rand.FRandRange(.91f,1.09f);
+    if(Voices.Num()<32) Voices.Add({Cue,0,Gain,Pan,Variation});
 }
 // A small procedural sound mixer keeps water, percussion and pitch slides sample-aligned.
 void ARushController::SoundTick()
@@ -101,13 +110,17 @@ void ARushController::SoundTick()
         float High=1.957f*Formant[2]-.972f*Formant[3]+Raw*.0116f;
         Formant[1]=Formant[0];Formant[0]=Low;
         Formant[3]=Formant[2];Formant[2]=High;
+        Cheers*=.999969f;
+        ImpactDip*=.99982f;
+        Depth+=((You.down && Panel==EPanel::Play?1.f:0.f)-Depth)*.00078f;
         float Out=Noise*(.048f+.016f*S(Beat/(Rate*4.f)));
-        Out+=(Low+.54f*High+Noise*.64f)*(.012f+.115f*Roar);
-        Out+=Speed*(You.riding?Swash*.48f:(Noise-Swash)*.13f);
+        Out+=(Low+.54f*High+Noise*.64f)*(.023f+.165f*Roar+.15f*Cheers);
+        Out+=Speed*(You.riding?Swash*.57f:(Noise-Swash)*.22f)*(.81f+.19f*S(Beat*.00006f));
+        float Side=0;
         for(int j=Voices.Num()-1;j>=0;j--)
         {
             auto& V=Voices[j];
-            float T=V.Sample++/float(Rate);
+            float T=V.Pitch*V.Sample++/float(Rate);
             if(T>(V.Id==8?1.6f:.5f)) {Voices.RemoveAtSwap(j,1,EAllowShrinking::No);continue;}
             float Cue=0;
             switch(V.Id)
@@ -120,25 +133,54 @@ void ARushController::SoundTick()
                     if(U>=0) Cue+=.17f*S(Chord[k]*U)*FMath::Exp(-6*U);
                 }
                 break;
+            case 0: case 12:
+                Cue=(.6f*Swash+.22f*Noise+.07f*S(T*(66+580*T)))*FMath::Exp(-T*7);
+                break;
+            case 1: case 2: case 3: case 4:
+            {
+                // Layer plunging bass, broadband spray, and a train of rising bubbles.
+                float Lift=V.Id==3?1.f:.65f;
+                float G=FMath::Exp(-T*9);
+                float U=FMath::Fmod(T,.061f);
+                float Drop=FMath::Exp(-U*78)*FMath::Min(1.f,U*870);
+                Cue=(Swash*1.4f+Noise*.51f+Raw*.091f)*G*(1+.38f*S(T*22)+.3f*S(T*37));
+                Cue+=S(T*(139-167*T))*.21f*G*G;
+                Cue+=Drop*.16f*S(U*(415+T*1340+U*6540))*FMath::Exp(-T*4);
+                Cue*=Lift;
+                break;
+            }
             case 5: case 6: case 7: case 11: case 13: case 14:
-                Cue=(S(T*(225-310*T))*.47f+Noise*.55f)*FMath::Exp(-21*T);
+                Cue=(S(T*(173-222*T))*.44f+Noise*.45f)*FMath::Exp(-25*T);
+                Cue+=.19f*S(T*(453-590*T))*FMath::Exp(-43*T);
+                if(V.Id==7) Cue+=.18f*S(895*T)*FMath::Exp(-15*T);
+                if(V.Id==13) Cue+=.32f*S(T*(210+1057*T))*FMath::Exp(-9*T);
+                if(V.Id==14) Cue+=.33f*S(T*(114-130*T))*FMath::Exp(-8*T);
                 if(V.Id==6 || V.Id>=13) Cue+=S(T*(93-60*T))*.36f*FMath::Exp(-10*T);
                 break;
-            case 9: case 10: case 12:
+            case 9: case 10: case 15:
                 Cue=S(T*(V.Id==9?989.f:V.Id==10?493.f:680.f))*.17f*FMath::Exp((V.Id==9?-7:-26)*T);
                 break;
             default:
                 Cue=(Noise*.88f+.11f*S(T*(V.Id==2?460-690*T:161+920*T)))*FMath::Exp(-9*T);
                 break;
             }
-            Out+=V.Volume*Cue*FMath::Min(1.f,T*620);
+            float Sample=V.Volume*Cue*FMath::Min(1.f,T*620);
+            Out+=Sample*(1-FMath::Abs(V.Pan)*.27f);
+            Side+=Sample*V.Pan*.63f;
         }
+        // A short cross-feed models two different paths off the curved glass.
+        float EchoL=Arena[0][(ReflectionIndex+8192-3719)%8192];
+        float EchoR=Arena[1][(ReflectionIndex+8192-6173)%8192];
+        Arena[0][ReflectionIndex]=Out-Side+EchoR*.33f;
+        Arena[1][ReflectionIndex]=Out+Side+EchoL*.31f;
+        ReflectionIndex=(ReflectionIndex+1)%8192;
+        float Broadcast=0;
         const bool Speaking=Speech>=0;
         Duck+=((Speaking?.25f:1.f)-Duck)*(Speaking?.0014f:.00012f);
         if(Speaking)
         {
             auto& Line=Clips[8+Speech];
-            Out+=Line[VoiceIndex++]*.84f/32768;
+            Broadcast=Line[VoiceIndex++]*.84f/32768;
             if(VoiceIndex>=Line.Num()) Speech=-1;
         }
         for(int Channel=0;Channel<2;Channel++)
@@ -150,9 +192,12 @@ void ARushController::SoundTick()
                 if(Transition>0)
                     SongSample=FMath::Lerp(SongSample,float(Clips[FadingSong][FadingIndex+Channel]),Transition/24000.f);
             }
-            float Volume=Panel==EPanel::Play?.44f:.58f;
-            float Mix=Out+SongSample*(Duck*Volume/32768);
-            Buffer.Add(Muted?0:int16(FMath::Clamp(Mix,-1.f,1.f)*29800));
+            float Volume=Panel==EPanel::Play?.65f+Roar*.09f:.62f;
+            float Wet=Out+(Channel?Side:-Side)+.23f*(Channel?EchoR:EchoL);
+            Lowpass[Channel]+=.099f*(Wet-Lowpass[Channel]);
+            float Mix=FMath::Lerp(Wet,Lowpass[Channel],Depth*.96f)+Broadcast;
+            Mix+=SongSample*(Duck*Volume*(1-ImpactDip)*(1-.41f*Depth)/32768);
+            Buffer.Add(Muted?0:int16(FMath::Tanh(Mix*1.08f)*30500));
         }
         if(SoundReady && !Filming)
         {

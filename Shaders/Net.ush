@@ -1,4 +1,4 @@
-// From behind the home net, fade its threads instead of lowering the goal frame.
-float openView=smoothstep(-3540.,-2950.,Cam.x);
+// Fade the near goal when the chase camera passes behind it.
+float openView=smoothstep(-3520.,-2940.,-Cam.x*sign(Pt.x));
 float highAngle=smoothstep(2150.,3420.,Cam.z);
-AlphaOut=lerp(.06,1.,max(openView,highAngle))*smoothstep(100.,370.,length(Cam-Pt));
+AlphaOut=lerp(.04,1.,max(openView,highAngle))*smoothstep(120.,415.,length(Cam-Pt));

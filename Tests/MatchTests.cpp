@@ -26,6 +26,28 @@ int main()
     for(int frame=0;frame<45;frame++) m.tick({});
     assert(me.height>25 && me.breach>0);
     live();
+    // Deep dives recharge a dash once, even before its regular cooldown expires.
+    me.cooldown=1.1f;
+    for(int f=0;f<53;f++) m.tick({{},false,false,true});
+    assert(me.down && me.height<-245);
+    m.tick({});
+    assert(me.surge>1 && me.rise>1600 && me.cooldown>.4f);
+    m.tick({{1,0},true});
+    assert(me.dash>0 && me.surge==0);
+    // Diving in the air should cut off ascent and carry on underwater.
+    live();
+    m.tick({{},false,true});
+    for(int f=0;f<40;f++) m.tick({});
+    assert(me.height>302);
+    for(int f=0;f<44;f++) m.tick({{},false,false,true});
+    assert(me.down && me.height<-130);
+    // Accept a jump requested just before landing.
+    live();
+    me.height=50;me.rise=-910;
+    m.tick({{},false,true});
+    for(int f=0;f<10;f++) m.tick({});
+    assert(me.rise>1000);
+    live();
     m.ball={{3199,0},{810,0},82};
     m.tick({}); assert(m.score[0]==1 && m.phase==Phase::Goal);
     live();
@@ -57,7 +79,7 @@ int main()
     for(int j=0;j<138;j++) m.tick({{0,1}});
     assert(me.riding && me.height>600);
     m.tick({{0,1},false,true});
-    assert(!me.riding && me.v.y<0);
+    assert(!me.riding && me.v.y<0 && me.surge>0);
     for(int j=0;j<300;j++) m.tick({});
     assert(me.height==0 && !me.riding);
     live();
@@ -79,7 +101,7 @@ int main()
         {
             Input cmd;cmd.block=(mode==1 && i==120)||(mode==2 && i==25);
             m.tick(cmd);
-            if(mode==1 && i==150) assert(m.ball.v.x>1600 && me.guardDelay>0);
+            if(mode==1 && i==150) assert(m.ball.v.x>1600 && me.guardDelay>0 && me.surge>0);
         }
         assert(m.blocks==(mode==1) && m.score[1]==(mode!=1));
     }

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Offline motion graphics for the Otter Rush trailer",
+  "dependencies": { "@napi-rs/canvas": "1.2.1" }
+}

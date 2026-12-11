@@ -8,7 +8,7 @@
 namespace Rush
 {
 constexpr float Step=1.f/120, Radius=3400, BankHeight=440, Shore=Radius-BankHeight;
-constexpr float Line=3200, Mouth=625, Bar=525;
+constexpr float Line=3200, Mouth=755, Bar=643;
 constexpr float Pi=3.14159265f, BankArc=BankHeight*Pi*.5f, Crossing=2*BankArc+Pi*Radius;
 constexpr float Body=79, Pearl=143, Recharge=1.16f;
 struct Vec
@@ -40,6 +40,8 @@ struct Swimmer
     Vec p, v, face, locked;
     float height=0, rise=0, cooldown=0, dash=0, submerged=0, breach=0, hitDelay=0, jumpDelay=0;
     float guard=0,guardDelay=0,flip=0;
+    float surge=0, plunge=0, queueJump=0, queueDash=0;
+    bool sinking=false;
     bool down=false, diveLatch=false;
     Vec entry, meridian;
     float travel=0, pace=0, coast=0, freeFall=0;

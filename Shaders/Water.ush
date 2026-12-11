@@ -7,11 +7,39 @@ float2 u=q+warp*.29;
 float a=sin(u.x*1.17+u.y*.66+t*1.34)+sin(u.y*2.05-t*.9);
 float b=sin(u.x*6.9-u.y*3.4+t*1.62)*sin(u.y*4.35+t*2.09)+sin(u.y*4.52+u.x*3.02-t*2.36)*.52;
 float2 chop=float2(sin(u.x*12.2+u.y*3+t*2.4),cos(u.y*19.-u.x*5.-t*2.7));
+float froth=frac(56.73*sin(dot(floor(p*.23+warp*1.2+chop*3),float2(14.78,42.59))));
 float2 fine=float2(sin(32*u.x+21*u.y+t*5),cos(18*u.x-36*u.y-t*4.2));
 float wave=a*.55+b*.46;
 float2 grad=warp*.066+float2(a,b)*.067+chop*.025+fine*.009;
 grad*=1-.34*smoothstep(1050,4100,length(Cam-Pt));
 float3 tracks[5]={Track0.rgb,Track1.rgb,Track2.rgb,Track3.rgb,Track4.rgb};
+float3 flow[4]={Flow0.rgb,Flow1.rgb,Flow2.rgb,Flow3.rgb};
+// The second instance of the pool forms the tiled bottom. From underneath,
+// caustic bands on the wave surface show where the ball and swimmers are.
+if(Pt.z< -400 || Cam.z< -3)
+{
+    float depth=length(Pt-Cam);
+    float2 uv=p*.008+warp*.097;
+    float lattice=min(abs(frac(uv.x)-.5),abs(frac(uv.y)-.5));
+    float glow=pow(saturate(1-abs(sin(u.x*3.7+t*.57)+cos(u.y*3.62-t*.53)+wave*.32)),6);
+    float3 sea=float3(.002,.13,.205);
+    float rays=sin(p.x*.009+p.y*.013+wave*.25+t*.43)*.5+.5;
+    if(Pt.z< -400)
+    {
+        sea*=.86+.25*a+.48*glow-.33*(1-smoothstep(.012,.032,lattice));
+        sea+=float3(.01,.2,.29)*glow;
+        [unroll] for(int i=0;i<5;i++)
+            sea*=.39+.61*smoothstep(55,186,length(p-tracks[i].xy));
+    }
+    else
+    {
+        sea+=float3(.025,.29,.38)*(.75+wave*.57+glow);
+        sea+=float3(.44,.92,1.07)*pow(saturate(.82+.18*b),18);
+        sea=lerp(sea,float3(.56,.87,.55),1-smoothstep(96,163,length(p-Track4.xy)));
+    }
+    sea+=float3(.007,.075,.084)*rays*rays;
+    return lerp(sea,float3(.005,.167,.247),smoothstep(300,2160,depth));
+}
 float3 blue=float3(.006,.198,1.57),orange=float3(1.89,.133,.018);
 float3 side=lerp(blue,orange,smoothstep(-530,530,p.x));
 float shadow=0,foam=0,halo=0,orb=0;
@@ -27,17 +55,39 @@ float shadow=0,foam=0,halo=0,orb=0;
     float s=abs(r-body-a*5-b*7-chop.x*5);
     foam=max(foam,contact*(1-smoothstep(1.5,14,s))*(.65+.3*chop.y));
     foam+=.26*pow(saturate(pulse),12)*(1-smoothstep(body,body+138,r))*contact;
+    if(k<4)
+    {
+        // A widening turbulent wake follows the horizontal velocity of each swimmer.
+        float speed=length(flow[k].xy);
+        float2 axis=flow[k].xy/max(speed,.01);
+        float behind=-dot(d,axis);
+        float across=abs(dot(d,float2(-axis.y,axis.x))+wave*13);
+        float phase=saturate(behind/max(110.,speed*.58));
+        float wake=smoothstep(29,106,behind)*(1-phase)*smoothstep(72,830,speed)*contact;
+        wake*=.21+.82*froth+.43*saturate(sin(behind*.082+t*9+b*5));
+        float ridge=abs(across-54-behind*.22-b*15);
+        foam+=wake*(.72+.15*chop.y+.26*b)*(1-smoothstep(0,40+phase*25,ridge));
+        foam+=wake*saturate(.47+.29*chop.x+.32*b)*(1-smoothstep(40,127,across));
+        grad+=wake*chop*.16;
+    }
     if(k==0 && z<275) halo=1-smoothstep(2,6,abs(r-140-.8*b));
     if(k==4) orb=1-smoothstep(2,6,abs(r-155));
 }
+float dt=t-Blast.z;
+float radial=length(p-Blast.xy);
+float wash=saturate(1-dt*.93)*smoothstep(0,.063,dt);
+float front=radial-sqrt(abs(dt))*309+chop.x*11+wave*20;
+float crest=wash*(1-smoothstep(0,65,abs(front)));
+foam+=crest*(.81+.37*b+.32*chop.y);
+grad+=crest*chop*.19;
 float3 n=normalize(float3(grad,1));
 float3 ray=reflect(-Eye,n);
 float edge=smoothstep(2010,3320,l+wave*77);
-float3 col=lerp(float3(.002,.114,.199),float3(.001,.039,.121),edge);
+float3 col=lerp(float3(.001,.168,.207),float3(.001,.071,.145),edge);
 col+=float3(.002,.025,.029)*(wave+chop.x*.28);
 float2 reef=q*.79+warp*.3+grad*.09;
 float cell=abs(sin(reef.x*2.3+t*.31)+cos(reef.y*2.62-t*.36)+.42*sin(reef.y*4.6+reef.x*3.12+t*.3));
-col+=float3(.002,.072,.089)*(pow(saturate(1-cell),7)+.27*pow(saturate(1-cell),2));
+col+=float3(.002,.044,.066)*(pow(saturate(1-cell),7)+.27*pow(saturate(1-cell),2));
 float2 pitch=p+grad*22+warp*3;
 float ring=abs(length(pitch)-626);
 float mid=max(abs(pitch.x),626-length(pitch));
@@ -69,7 +119,7 @@ reflection+=float3(.41,.67,.86)*pow(saturate(dot(ray,normalize(float3(.59,-.59,.
     float spec=(1.-smoothstep(48.,k==4?148.:101.,length(o-ray*along)))*step(0.,along)*(1-smoothstep(330,1580,along));
     reflection=lerp(reflection,k==4?float3(1,.64,.14):(k<2?blue:orange)*.48,spec*.72);
 }
-col+=reflection*(.20+.56*fres);
+col+=reflection*(.22+.69*fres);
 col+=float3(.12,.42,.54)*smoothstep(.32,.59,grad.y+grad.x);
 col=lerp(col,float3(.58,1.2,1.47),saturate(foam));
 col=lerp(col,float3(.046,1.42,1.04),halo*.93);

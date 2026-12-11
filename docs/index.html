@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Otter Rush — Glasswater Cup</title>
+  <title>Otter Rush — Own the Dome</title>
   <meta name="description" content="Watch Otter Rush in action. Dive, dash and race over the glass dome in this single-player 2v2 aquatic soccer game.">
   <meta name="theme-color" content="#04173d">
   <meta property="og:title" content="Otter Rush — Glasswater Cup">
@@ -12,12 +12,14 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="images/crest.svg">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/display.woff2">
-  <link rel="stylesheet" href="site.css">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="site.css?v=2">
+  <script defer src="site.js?v=2"></script>
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M4 3h6v18H4zm10 0h6v18h-6z" fill="currentColor"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M10 1h11l-8 9h8L6 24l4-10H3z"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M6 3Q6 1 8 2L22 11Q23 12 22 13L8 22Q6 23 6 21Z" fill="currentColor"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M12 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6M4 14v6h6M20 10V4h-6m6 10v6h-6" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
@@ -27,32 +29,50 @@
   <header>
     <div class="nav container">
       <a class="brand" href="#main" aria-label="Otter Rush home"><img width="57" height="45" alt="" src="images/crest.svg">OTTER <em>RUSH</em></a>
-      <nav aria-label="Main"><a href="#game">The game</a><a href="#gallery">Gallery</a><a href="#controls">Controls</a></nav>
-      <a class="source" href="https://github.com/nearbycoder/otter-rush">GitHub <svg><use href="#arrow"/></svg></a>
+      <nav aria-label="Main"><a href="#game">Moves</a><a href="#gallery">Gallery</a><a href="#controls">Controls</a></nav>
+      <a class="source" href="https://github.com/nearbycoder/otter-rush">Get the project <svg><use href="#arrow"/></svg></a>
     </div>
   </header>
   <main id="main">
     <section class="hero" aria-label="Otter Rush gameplay trailer">
-      <picture><source media="(max-width:720px)" srcset="images/compact.webp"><img fetchpriority="high" class="team" src="images/glasswater.webp" alt="Two racing otters in mirrored goggles with a giant ball in the stadium pool"></picture>
+      <picture><img class="team" fetchpriority="high" src="images/rush.webp" alt="Cover illustration of two racing otters lunging through a wave for the ball" width="1672" height="941"></picture>
       <div class="container hero-content">
         <div class="lead">
           <p class="kicker"><svg><use href="#cup"/></svg> Glasswater Cup</p>
           <h1><img alt="Otter Rush" src="images/otter-rush.webp" width="1280" height="640"></h1>
-          <p class="tagline">Dive under your rivals and ride the glass dome in a wild game of <strong>2v2 aquatic soccer.</strong></p>
-          <a class="cta" data-trailer href="media/trailer.mp4"><span class="round"><svg><use href="#play"/></svg></span>Watch trailer <small>0:39</small></a>
+          <p class="tagline">Take 2v2 soccer to the water. Dive under your rivals, race over the dome and smash it home.</p>
+          <div class="hero-actions">
+            <a class="cta" data-trailer href="media/trailer.mp4?v=2"><span class="round"><svg><use href="#play"/></svg></span>Watch trailer <small>0:30</small></a>
+            <a class="hero-link" href="#game">See the moves <svg><use href="#arrow"/></svg></a>
+          </div>
         </div>
       </div>
-      <a class="down" href="#game" aria-label="Explore the game"><svg viewBox="0 0 40 28"><path d="m6 3 14 9L34 3M6 14l14 9 14-9" fill="none" stroke="currentColor" stroke-width="4"/></svg></a>
     </section>
-    <section id="game" class="container split">
-      <div>
-        <p class="label">The game</p>
-        <h2>First to <em>five.</em></h2>
-        <p>You’re the blue otter. Team up with a bot to take on Coral in a 68-meter water arena. Knock the ball into the orange goal and protect your own.</p>
-        <p>Score five or lead when the two-minute clock runs out. Tied at the whistle? The next goal wins.</p>
-        <a class="inline" href="#controls">Learn the moves <svg><use href="#arrow"/></svg></a>
+    <div class="strip"><div class="container">
+      <span>Single player</span><svg><use href="#bolt"/></svg>
+      <span>2v2 aquatic soccer</span><svg><use href="#bolt"/></svg>
+      <span>2 minutes</span><svg><use href="#bolt"/></svg>
+      <span>First to five</span>
+    </div></div>
+    <section id="game" class="playbook">
+      <div class="container">
+        <p class="label">The playbook</p>
+        <h2>Pick your <em>move.</em></h2>
+        <div class="highlight">
+          <div class="replay">
+            <video aria-label="Goal-line block replay" src="media/Block.mp4" poster="images/Block.webp" muted loop playsinline preload="none"></video>
+            <button class="playclip" aria-label="Play replay"><svg><use href="#play"/></svg></button>
+            <div class="meter"><i></i></div>
+          </div>
+          <div class="plays" role="group" aria-label="Choose a move to watch">
+            <button data-clip="Block" aria-pressed="true"><span>01</span><strong>Goal-line block</strong><svg><use href="#arrow"/></svg><small>Block just before contact to send the ball back. Dash after it while Surge is ready.</small></button>
+            <button data-clip="Dive" aria-pressed="false"><span>02</span><strong>Deep dive</strong><svg><use href="#arrow"/></svg><small>Hold Dive to slip under the pack. Release below the ball to launch it into the air.</small></button>
+            <button data-clip="Smash" aria-pressed="false"><span>03</span><strong>Air smash</strong><svg><use href="#arrow"/></svg><small>Jump into the ball’s path, then dash at the top of your leap to drive it down.</small></button>
+            <button data-clip="Over" aria-pressed="false"><span>04</span><strong>Dome ride</strong><svg><use href="#arrow"/></svg><small>Hold your line up the curved glass. Cross the roof or jump off for an aerial attack.</small></button>
+          </div>
+        </div>
+        <noscript><p><a href="media/trailer.mp4?v=2">Watch the moves in the full trailer</a></p></noscript>
       </div>
-      <a class="preview" data-trailer href="media/trailer.mp4" aria-label="Watch the gameplay trailer"><img loading="lazy" width="1920" height="1080" src="images/Live.webp" alt="Chasing the ball toward the orange goal"><span class="round"><svg><use href="#play"/></svg></span></a>
     </section>
     <section id="gallery" class="gallery">
       <div class="container">
@@ -62,18 +82,19 @@
           <a href="images/Wide.webp"><img loading="lazy" src="images/Wide.webp" alt="Overhead view of the circular arena with 3,008 spectators"><span>The full field</span></a>
           <a href="images/Block.webp"><img loading="lazy" src="images/Block.webp" alt="Blue otter deflecting an incoming shot in front of the net"><span>Goal-line block</span></a>
           <a href="images/Over.webp"><img loading="lazy" src="images/Over.webp" alt="Riding upside down nearly 38 meters above the water"><span>Over the top</span></a>
-          <a href="images/Touch.webp"><img loading="lazy" src="images/Touch.webp" alt="The virtual joystick and three touch controls in a match"><span>Touch controls</span></a>
+          <a href="images/Touch.webp"><img loading="lazy" src="images/Touch.webp" alt="The virtual joystick and four touch controls in a match"><span>Touch controls</span></a>
           <a href="images/Smash.webp"><img loading="lazy" src="images/Smash.webp" alt="A midair flip sends the ball straight at the orange net"><span>Air smash</span></a>
           <a href="images/Scored.webp"><img loading="lazy" src="images/Scored.webp" alt="Tide scores the fifth goal of a match"><span>Match point</span></a>
         </div>
       </div>
     </section>
-    <section id="controls" class="container split">
+    <section id="controls"><div class="container split">
       <div>
         <p class="label">Controls</p>
-        <h2>Ride the <em>roof.</em></h2>
-        <p>Swim into the curved wall away from either goal. Keep holding the same direction to cross the dome. Jump to launch off the glass or dive to drop back into play.</p>
-        <p>Time a block just before the ball reaches you to send it back. For an air smash, jump and dash through the ball at the top of your leap.</p>
+        <h2>Play for <em>Tide.</em></h2>
+        <p>You’re in blue. Team up with a bot to protect your net and send the ball past two Coral defenders.</p>
+        <p>Score five or lead at the two-minute whistle. If it’s tied, the next goal wins.</p>
+        <a class="inline" data-trailer href="media/trailer.mp4?v=2"><svg><use href="#play"/></svg> Watch the trailer</a>
       </div>
       <div class="pad">
         <div class="toggles" role="group" aria-label="Choose control scheme">
@@ -89,23 +110,23 @@
           <div><dt>Pause</dt><dd>Esc or P</dd></div>
         </dl>
       </div>
-    </section>
+    </div></section>
     <section class="build">
       <div class="container">
         <p class="label">Single-player prototype</p>
-        <h2>Take the <em>plunge.</em></h2>
+        <h2>Own the <em>dome.</em></h2>
         <p>Play on Mac with Unreal Engine 5.9. Get the project, launch instructions and editable Blender models on GitHub.</p>
         <a class="cta" href="https://github.com/nearbycoder/otter-rush#play-on-mac">Get the project <svg><use href="#arrow"/></svg></a>
       </div>
     </section>
   </main>
-  <footer class="container"><a class="brand" href="#main"><img width="44" height="35" alt="" src="images/crest.svg">OTTER <em>RUSH</em></a><p>Game soundtrack by Eleven Music · Announcer by ElevenLabs</p></footer>
+  <footer class="container"><a class="brand" href="#main"><img width="44" height="35" alt="" src="images/crest.svg">OTTER <em>RUSH</em></a><p>Music by Eleven Music · Voice by ElevenLabs</p></footer>
   <dialog id="movie" aria-label="Otter Rush gameplay trailer">
     <button class="close" aria-label="Close trailer"><svg><use href="#close"/></svg></button>
-    <video controls playsinline preload="none" poster="images/cover.jpg" src="media/trailer.mp4">
-      <track kind="captions" label="English" srclang="en" src="media/en.vtt">
+    <video controls playsinline preload="none" poster="images/cover.jpg" src="media/trailer.mp4?v=2">
+      <track kind="captions" label="English" srclang="en" src="media/en.vtt?v=2">
     </video>
-    <a class="fallback" href="media/trailer.mp4">Open video directly</a>
+    <a class="fallback" href="media/trailer.mp4?v=2">Open video directly</a>
   </dialog>
   <dialog id="viewer" aria-label="Screenshot gallery">
     <button class="close" aria-label="Close gallery"><svg><use href="#close"/></svg></button>

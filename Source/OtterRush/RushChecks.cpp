@@ -62,8 +62,8 @@ void ARushController::RunInputTest()
     };
     switch(++TestFrame)
     {
-        case 21: Test(SoundReady,TEXT("all eight loops and 15 calls loaded"));Key(EKeys::N);break;
-        case 23: Test(Song==1,TEXT("skip music"));Key(EKeys::N,IE_Released);Key(EKeys::L);break;
+        case 21: Test(SoundReady,TEXT("all eight loops and 32 calls loaded"));Key(EKeys::N);break;
+        case 23: Test(Song==6,TEXT("skip music"));Key(EKeys::N,IE_Released);Key(EKeys::L);break;
         case 25: Test(Repeat,TEXT("repeat music"));Key(EKeys::L,IE_Released);break;
         case 32: Key(EKeys::Down); break;
         case 34: Test(Choice==1,TEXT("menu down")); Key(EKeys::Down,IE_Released);Key(EKeys::Up); break;
@@ -124,8 +124,8 @@ void ARushController::RunRideTest(float Dt)
     if(++TestFrame==75)
     {
         StartRound(); Intro=0; Game.phase=Rush::Phase::Live;
-        A.p={0,2350}; A.face={0,1};
-        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::D,IE_Pressed,FPlatformTime::Cycles64()));
+        A.p={0,2350}; A.face={0,1}; Wide=false;
+        InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::S,IE_Pressed,FPlatformTime::Cycles64()));
     }
     if(TestFrame>75) Game.ball={{0,-1200},{},116,0};
     if(TestFrame==128 || TestFrame==159 || TestFrame==215 || TestFrame==316 || TestFrame==397 || TestFrame==501)
@@ -134,7 +134,13 @@ void ARushController::RunRideTest(float Dt)
         FScreenshotRequest::RequestScreenshot(File,false,false);
         UE_LOG(LogTemp,Display,TEXT("Ride %d active=%d : y=%.0f z=%.0f progress=%.0f"),TestFrame,A.riding,A.p.y,A.height,A.travel);
     }
-    if(TestFrame==530) FPlatformMisc::RequestExit(false);
+    if(TestFrame==530)
+    {
+        if(A.riding || A.travel<Rush::Crossing-1 || A.p.length()>Rush::Shore-250)
+            UE_LOG(LogTemp,Error,TEXT("Dome exit failed to return to the pool"));
+        UE_LOG(LogTemp,Display,TEXT("Ride complete | travel %.1f | active %d"),A.travel,A.riding);
+        FPlatformMisc::RequestExit(false);
+    }
 }
 
 // Offline capture from the same game viewport, using the fixed-step match and the live mixer.
@@ -156,21 +162,31 @@ bool ARushController::FilmFrame()
             if(++CaptureIndex%240==0) UE_LOG(LogTemp,Display,TEXT("Filmed %d frames"),CaptureIndex);
         });
     }
-    if(TestFrame==180 || TestFrame==2220)
+    if(TestFrame==180)
+    {
+        StartRound(); Game.start(); Intro=0; Demo=false; Wide=false;
+        Game.phase=Rush::Phase::Live; Game.elapsed=11; Game.clock=109;
+        Game.players[0].p={-2400,68}; Game.players[0].face={1,0};
+        Game.ball={{552,0},{-108,0},114,0};
+        Game.players[1].p={-2050,-1440};
+        Game.players[2].p={2680,260}; Game.players[3].p={2470,1450};
+    }
+    if(TestFrame==2220)
     {
         Game.start(); Demo=false; Wide=false; Change(EPanel::Title);
-        if(TestFrame==2220) Call(14,true);
+        Call(14,true);
         Age=2.52f; Flash=0;
     }
-    if(TestFrame==300)
+    if(TestFrame==420)
     {
-        StartRound(); Game.start(1,6); Demo=true;
+        StartRound(); Game.start(1,617); Demo=true; Intro=0;Game.timer=.49f;
     }
     if(TestFrame==1020)
     {
         UE_LOG(LogTemp,Display,TEXT("Film match | %d-%d | %d touches"),Game.score[0],Game.score[1],Game.touches);
         // Isolate a shot aimed just outside passive reach at the blue goal.
         StartRound(); Game.start(); Intro=0; Demo=false; Game.phase=Rush::Phase::Live;
+        Game.elapsed=48; Game.clock=72;
         Game.players[0].p={-2830,-95}; Game.players[0].face={1,0};
         Game.ball={{-475,228},{-2020,-54},148,320};
         Game.players[1].p={-800,-1240};Game.players[2].p={-55,318};Game.players[3].p={1200,-280};
@@ -179,6 +195,7 @@ bool ARushController::FilmFrame()
     {
         UE_LOG(LogTemp,Display,TEXT("Trailer block | %d saves | %d conceded"),Game.blocks,Game.score[1]);
         StartRound(); Game.start(); Intro=0; Game.phase=Rush::Phase::Live;
+        Game.elapsed=56; Game.clock=64;
         Game.players[0].p={720,-98}; Game.players[0].face={1,0};
         Game.ball={{2070,0},{-144,0},362,783};
         Game.players[2].p={-730,920};Game.players[3].p={-950,-1010};
@@ -188,14 +205,18 @@ bool ARushController::FilmFrame()
         UE_LOG(LogTemp,Display,TEXT("Trailer aerial | %d shots | %d goals"),Game.shots,Game.score[0]);
         StartRound(); Game.start(1,1); Intro=0; Demo=false;
         Game.phase=Rush::Phase::Live;
+        Game.elapsed=7; Game.clock=113;
+        Game.ball.p={670,-700}; Game.ball.v={-580,120};
         Game.players[0].p={0,2350}; Game.players[0].face={0,1};
     }
     if(TestFrame==1860)
     {
-        StartRound(); Game.start(1,2870); Intro=0; Demo=true; Wide=true;
+        UE_LOG(LogTemp,Display,TEXT("Film ride | progress %.0f | touches %d | live %d"),
+            Game.players[0].travel,Game.touches,Game.phase==Rush::Phase::Live);
+        StartRound(); Game.start(1,514); Intro=0; Demo=true; Wide=true;
         Game.phase=Rush::Phase::Live;
     }
-    if(TestFrame==1980) Wide=false;
+    if(TestFrame==1944) Wide=false;
     if(TestFrame>=2400)
     {
         CloseFilm();

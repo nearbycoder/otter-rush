@@ -62,6 +62,10 @@ void ARushController::BuildStage()
     Crowd=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Crowd.M_Crowd")),this);
     auto* Pool=Part(TEXT("Lagoon"));
     Water=Pool->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Water.M_Water")));
+    auto* Floor=Part(TEXT("Lagoon"));
+    Floor->SetMaterial(0,Water);
+    Floor->SetWorldLocation(FVector(0,0,-660));
+    Floor->SetWorldScale3D(FVector(2,2,1));
     Part(TEXT("Horizon"))->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Sky.M_Sky")));
     Part(TEXT("Atoll"))->SetWorldScale3D(FVector(1.65,1.65,1.5));
     Part(TEXT("Coast"))->SetWorldScale3D(FVector(2.12,2.12,1));
@@ -86,9 +90,9 @@ void ARushController::BuildStage()
     for(int i=0;i<2;i++)
     {
         Goals[i]=Part(FString::Printf(TEXT("Goal%d"),i));
-        Goals[i]->SetWorldScale3D(FVector(1.36,1.427,1.517));
+        Goals[i]->SetWorldScale3D(FVector(1.36,1.724,1.858));
         Goals[i]->SetWorldLocationAndRotation(FVector((i?1:-1)*Rush::Line,0,0),FRotator(0,i?0:180,0));
-        if(!i) Goals[i]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Net.M_Net")));
+        Goals[i]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Net.M_Net")));
         FixedStadium.Add({Goals[i],Goals[i]->GetComponentTransform()});
     }
     Ball=Part(TEXT("Starball"));
@@ -128,6 +132,8 @@ void ARushController::BeginPlay()
     InputTest=FParse::Param(FCommandLine::Get(),TEXT("ReefControls"));
     Demo=FParse::Param(FCommandLine::Get(),TEXT("Spectate"));
     Filming=FParse::Param(FCommandLine::Get(),TEXT("ReefFilm"));
+    CleanFilm=Filming && FParse::Param(FCommandLine::Get(),TEXT("CleanFilm"));
+    CleanShot=CleanFilm;
     Verify=FParse::Param(FCommandLine::Get(),TEXT("ReefCheck"));
     TouchPreview=FParse::Param(FCommandLine::Get(),TEXT("TouchLayout"));
     Touch=TouchPreview || PLATFORM_IOS || PLATFORM_ANDROID;
@@ -182,7 +188,8 @@ void ARushController::Pose(float Dt)
         R.Lean=FMath::FInterpTo(R.Lean,Turn,Dt,8);
         R.Heading=Snap?Target:FMath::FixedTurn(R.Heading,Target,Dt*596);
         float Pitch=FMath::Clamp(A.rise*.024f,-39.f,42.f)-Speed*14+6*Wobble;
-        if(A.down) Pitch=-34;
+        if(A.down) Pitch=-35+FMath::Min(A.submerged*102,30.f);
+        if(A.sinking) Pitch=-61;
         FVector Pos=XYZ(A.p,A.height+4*Wobble+4);
         FQuat Facing=FRotator(Pitch,R.Heading,Speed*Wobble*10-R.Lean).Quaternion();
         if(A.riding)
@@ -215,6 +222,8 @@ void ARushController::Pose(float Dt)
             Pos+=R.Rotation.RotateVector(Pivot)-PoseRotation.RotateVector(Pivot);
         }
         R.Body->SetWorldLocationAndRotation(Pos,PoseRotation);
+        float Land=A.plunge*FMath::Sin(A.plunge*PI)*.17f;
+        R.Body->SetWorldScale3D(FVector(1+Land*.46f,1+Land*.53f,1-Land));
         float Reach=A.dash>0?1.f:0.f;
         R.Head->SetRelativeLocation(FVector(50+Speed*12+Reach*6,0,82+Wobble*3-Speed*7));
         R.Head->SetRelativeRotation(FRotator(Poster?-15:5+Speed*9-Wobble*4,A.riding?0:HeadTurn,-Wobble*4));
@@ -236,6 +245,7 @@ void ARushController::Pose(float Dt)
         R.FootL->SetRelativeRotation(FRotator(24*Kick,12+Speed*4,8));
         R.FootR->SetRelativeRotation(FRotator(-24*Kick,-12-Speed*4,-8));
         Water->SetVectorParameterValue(FName(*FString::Printf(TEXT("Track%d"),i)),FLinearColor(Pos.X,Pos.Y,Pos.Z));
+        Water->SetVectorParameterValue(FName(*FString::Printf(TEXT("Flow%d"),i)),FLinearColor(A.v.x,A.v.y,A.plunge));
     }
     auto& B=Game.ball;
     FVector Pos=XYZ(B.p,B.height);
@@ -258,6 +268,7 @@ void ARushController::Pose(float Dt)
     }
     Ball->SetWorldScale3D(FVector(Poster?.84:Rush::Pearl/94.f));
     Ball->SetWorldLocationAndRotation(Pos,Spin);
+    Water->SetVectorParameterValue(TEXT("Blast"),FLinearColor(WaterBlast.X,WaterBlast.Y,WaterBlast.Z));
     Water->SetVectorParameterValue(TEXT("Track4"),FLinearColor(Pos.X,Pos.Y,Pos.Z-103));
 }
 void ARushController::UpdateLens(float Dt)
@@ -278,53 +289,90 @@ void ARushController::UpdateLens(float Dt)
     }
     else
     {
-        float Gap=FVector::Distance(P,B);
-        float Zoom=FMath::Clamp(Gap/3450.f,0.f,1.f);
-        float Pitch=Wide?69.f:15+Zoom*19;
-        FVector Center=Wide?FVector(-400,0,0):(P*.55+B*.45);
-        Center.Z=Wide?45:121+FMath::Max(0.f,Game.ball.height-187)*.31f;
-        Center.X+=Wide?0:86;
-        float Angle=FMath::DegreesToRadians(Pitch);
-        float D=Wide?7440:1260+Zoom*474;
-        for(FVector Point:{P,B})
-        {
-            FVector Dp=Point-Center;
-            double Vertical=FMath::Abs(Dp.X*FMath::Sin(Angle))+196;
-            double Horizontal=FMath::Abs(Dp.Y)+195;
-            if(!Wide) D=FMath::Max(D,float(FMath::Max(Vertical*(Touch?3.08:2.86),Horizontal*(Touch?2.14:1.5))-Dp.X*FMath::Cos(Angle)));
-        }
         const auto& You=Game.players[0];
-        if(You.riding || You.height>274)
+        const bool Scoring=Game.phase==Rush::Phase::Goal;
+        const bool Map=Wide && !You.riding && !Scoring;
+        const float Gap=(Game.ball.p-You.p).length();
+        const float Elevation=FMath::SmoothStep(320.f,2100.f,You.height);
+        const float HighBall=FMath::Max(0.f,Game.ball.height-You.height-215);
+        // A close chase camera pivots around the swimmer. Hold the previous heading at
+        // contact, where a few centimetres of movement would otherwise spin the view.
+        float DesiredYaw=CameraYaw;
+        if(You.riding)
         {
-            float High=FMath::SmoothStep(0.f,2680.f,You.height);
-            Center=XYZ(You.center(),You.centerZ())+XYZ(You.v,You.rise)*.095;
-            Pitch=21+High*43;
-            D=1380+High*830;
+            if(!OnGlass) WallYaw=Wide?0:CameraYaw;
+            DesiredYaw=Heading(You.entry)+68;
         }
-        else if(!Wide && Game.ball.height>620)
+        else if(Gap>284 || Snap)
+            DesiredYaw=Heading(Game.ball.p-You.p+Game.ball.v*.045f);
+        if(Map) DesiredYaw=0;
+        if(Scoring) DesiredYaw=Game.scorer?180:0;
+        // Holding back while the ball is behind you can turn the camera through
+        // 180 degrees during a crossing. Keep that input going down the far ramp
+        // until the swimmer steers, otherwise it can send them straight back up.
+        if(OnGlass && !You.riding && You.travel>=Rush::Crossing && !Scoring)
+            ExitStick=ViewStick.unit();
+        OnGlass=You.riding;
+        float Diff=FMath::FindDeltaAngleDegrees(CameraYaw,DesiredYaw);
+        float Rate=You.riding?142:Scoring?380:244;
+        CameraYaw=Snap?DesiredYaw:FRotator::NormalizeAxis(CameraYaw+
+            FMath::Clamp(Diff*Approach(You.riding?4:10,Dt),-Rate*Dt,Rate*Dt));
+        float Speed=FMath::Clamp(You.v.length()/1500,0.f,1.f);
+        float Lift=You.riding?1:Elevation;
+        DiveMix=FMath::Lerp(DiveMix,You.down && !Map?1.f:0.f,Approach(11,Dt));
+        RushFov=FMath::Lerp(RushFov,You.dash>0?9.f:Speed*2.8f,Approach(You.dash>0?16:6,Dt));
+        float D=788+Speed*88+FMath::Min(HighBall*.36f,700.f)+Lift*262;
+        float AngleToBall=FMath::RadiansToDegrees(FMath::Atan2(HighBall,Gap+D));
+        float Pitch=13+Lift*24-FMath::Min(33.f,AngleToBall*.79f);
+        float Offset=11.4f+FMath::Min(3.2f,AngleToBall*.15f);
+        FVector Center=XYZ(You.center(),You.centerZ())+XYZ(You.v,You.rise)*.036;
+        if(You.riding)
         {
-            Center.Z+=FMath::Max(0.f,Game.ball.height-620)*.18;
-            D=FMath::Max(D,Game.ball.height*1.45f+350);
+            Pitch=24+Elevation*33; D=924+Elevation*311;
+            Offset=5;
         }
-        if(Game.phase==Rush::Phase::Goal)
+        if(Map)
         {
-            Center=B; Center.Z=181; D=1570; Pitch=19;
+            Center=FVector(-400,0,45); D=7440;Pitch=69; Offset=0;
         }
-        Focus=FMath::Lerp(Focus,Center,Snap?1.f:Approach(9,Dt));
-        CameraPitch=FMath::Lerp(CameraPitch,Pitch,Snap?1.f:Approach(5,Dt));
-        CameraDistance=FMath::Lerp(CameraDistance,D,Snap?1.f:Approach(D>CameraDistance?10:4,Dt));
-        // Lift the camera boom before it reaches the bowl. The tier geometry never moves.
-        // The maximum radius of the uncorrected boom overestimates the final radius,
-        // so tilting up also buys more horizontal clearance from the front row.
-        double Arm=CameraDistance*FMath::Cos(FMath::DegreesToRadians(CameraPitch));
-        double Radius=FVector2D(Focus.X-Arm,Focus.Y).Size();
-        double NearTier=FMath::SmoothStep(2700.,4600.,Radius);
-        double Grounded=1.-FMath::SmoothStep(300.,1850.,Focus.Z);
-        double SafePitch=CameraPitch+(49.-CameraPitch)*NearTier*Grounded;
-        Rot=FRotator(-FMath::Max(double(CameraPitch),SafePitch),0,0);
-        Loc=Focus-Rot.Vector()*CameraDistance;
-        Loc.Z+=FMath::Sin(Age*84)*Shake;
-        Fov+=Game.players[0].dash*17;
+        if(Scoring)
+        {
+            Center=B; Center.Z=202; D=1590; Pitch=16; Offset=0;
+        }
+        // Keep the camera on the playable side of the stands, including behind either net.
+        FVector Back=-FRotator(0,CameraYaw,0).Vector();
+        float Boom=Pitch+Offset;
+        FVector End=Center+Back*D*FMath::Cos(FMath::DegreesToRadians(Boom));
+        float Guard=FMath::SmoothStep(3210.f,4020.f,float(End.Size2D()))*
+                    (1-FMath::SmoothStep(290.f,1280.f,float(Center.Z)));
+        if(!Map && !Scoring)
+        {
+            Boom=FMath::Lerp(Boom,58.f,Guard);
+            D=FMath::Lerp(D,822.f,Guard);
+        }
+        Focus=FMath::Lerp(Focus,Center,Snap?1.f:Approach(Scoring?7:26,Dt));
+        CameraPitch=FMath::Lerp(CameraPitch,Boom,Snap?1.f:Approach(10,Dt));
+        CameraDistance=FMath::Lerp(CameraDistance,D,Snap?1.f:Approach(9,Dt));
+        float Tilt=FMath::DegreesToRadians(CameraPitch);
+        Loc=Focus+Back*CameraDistance*FMath::Cos(Tilt);
+        Loc.Z+=CameraDistance*FMath::Sin(Tilt)+FMath::Sin(Age*84)*Shake;
+        if(!Map && !Scoring)
+        {
+            Loc.Z=FMath::Max(Loc.Z,121.);
+            if(Loc.Size2D()>3550 && Loc.Z<1040)
+            {
+                FVector Radial=Loc.GetSafeNormal2D();
+                double Over=Loc.Size2D()-3550;
+                Loc-=Radial*Over; Loc.Z+=Over*.46;
+            }
+            FVector Sub=FVector(P.X,P.Y,-154)+Back*604;
+            Sub=Sub.GetClampedToMaxSize2D(3310);
+            Loc=FMath::Lerp(Loc,Sub,DiveMix);
+        }
+        Rot=(Focus-Loc).Rotation();
+        Rot.Pitch+=Offset*(1-.7f*DiveMix);
+        Rot.Roll=FMath::Clamp(Diff*.045f,-3.4f,3.4f)*(Map||Scoring?0:1);
+        if(!Map && !Scoring) Fov+=RushFov+FMath::Min(9.f,AngleToBall*.36f);
         if(Intro>0)
         {
             float Mix=FMath::SmoothStep(0.f,1.f,Intro/1.53f);
@@ -334,6 +382,13 @@ void ARushController::UpdateLens(float Dt)
         }
     }
     auto* Lens=RigCamera->GetCameraComponent();
+    if(CleanFilm && TestFrame>=2220)
+    {
+        float U=(TestFrame-2220)/180.f;
+        Loc=FVector(-492-U*145,18-U*94,108+U*43);
+        Rot=FRotator(5-U*5,11-U*5,-5+U*5);
+        Fov=57+5*U;
+    }
     if(Filming && TestFrame<180)
     {
         float U=FMath::Clamp(MovieFrame()/120.f,0.f,1.f);
@@ -343,6 +398,13 @@ void ARushController::UpdateLens(float Dt)
         Rot=(FVector(470+U*555,0,100)-Loc).Rotation();
         Rot.Roll=4-U*5;
         Fov=84-15*U;
+    }
+    if(Filming && TestFrame>=319 && TestFrame<420)
+    {
+        float U=(TestFrame-319)/101.f;
+        Loc=FVector(2160-940*U,-1360,310+295*U);
+        Rot=(FVector(P.X*.32+B.X*.68,0,320+Game.ball.height*.34)-Loc).Rotation();
+        Fov=91;
     }
     if(Filming && TestFrame>=1020 && TestFrame<1380)
     {
@@ -357,18 +419,35 @@ void ARushController::UpdateLens(float Dt)
         }
         else if(Game.phase!=Rush::Phase::Goal)
         {
-            Loc=FVector(P.X-620,-1050+160*Phase,425-215*Phase);
-            Rot=(FVector(P.X+460,0,255)-Loc).Rotation(); Fov=69;
+            Loc=FVector(P.X-620,-1050+160*Phase,518-185*Phase);
+            Rot=(FVector(P.X+460,0,363)-Loc).Rotation(); Fov=69;
         }
         else
         {
             Loc=FVector(1880,-675,322); Rot=(FVector(3080,0,210)-Loc).Rotation();Fov=70;
         }
     }
+    if(CleanFilm && TestFrame>=780 && TestFrame<870)
+    {
+        // Waterline tracking shot for the trailer opener.
+        double T=(TestFrame-780)/90.;
+        FVector Aim=XYZ(Game.players[0].p,Game.players[0].height+61);
+        Loc=Aim+FVector(570-252*T,350-560*T,95+28*T);
+        Rot=(Aim-Loc).Rotation(); Rot.Roll=-8+13*T; Fov=61;
+    }
+    if(Filming && TestFrame>=1530 && TestFrame<1670)
+    {
+        // Sweep past the rider from inside the canopy, looking down at the teams.
+        float T=(TestFrame-1530)/140.f;
+        FVector Rider=XYZ(Game.players[0].center(),Game.players[0].centerZ());
+        Loc=Rider+FVector(622+240*T,460-1000*T,472);
+        Rot=(Rider+FVector(0,-114,-109)-Loc).Rotation();
+        Rot.Roll=-8+12*T;Fov=81;
+    }
     Lens->SetFieldOfView(Fov);
     auto& PP=Lens->PostProcessSettings;
-    PP.bOverride_DepthOfFieldFocalDistance=true;PP.DepthOfFieldFocalDistance=Poster?542:0;
-    PP.bOverride_DepthOfFieldFstop=true;PP.DepthOfFieldFstop=1.2f;
+    PP.bOverride_DepthOfFieldFocalDistance=true;PP.DepthOfFieldFocalDistance=CleanFilm && Poster?FVector::Distance(Loc,Otters[0].Head->GetComponentLocation()):Poster?542:0;
+    PP.bOverride_DepthOfFieldFstop=true;PP.DepthOfFieldFstop=CleanFilm?4.f:1.2f;
     PP.bOverride_DepthOfFieldSensorWidth=true;PP.DepthOfFieldSensorWidth=114;
     RigCamera->SetActorLocationAndRotation(Loc,Rot);
     if(RideTest || Filming)
@@ -381,7 +460,19 @@ void ARushController::UpdateLens(float Dt)
 }
 void ARushController::Splash(FVector Pos,float Power,int Count)
 {
-    if(Particles.Num()>330) return;
+    if(Particles.Num()>820) return;
+    if(Pos.Z<35 && Count>=18)
+    {
+        WaterBlast=FVector(Pos.X,Pos.Y,Age);
+        for(int k=0;k<Count*2;k++)
+        {
+            float Angle=k*2.39996f;
+            FVector Axis(FMath::Cos(Angle),FMath::Sin(Angle),0);
+            double R=Rand.FRandRange(.19f,.58f);
+            FVector Jet=Axis*R+FVector::UpVector*Rand.FRandRange(.52f,1.26f);
+            Particles.Add({Pos+Axis*Rand.FRandRange(30,79),Jet*Power,0,Rand.FRandRange(.28,.78),Rand.FRandRange(1.3,5.8),0});
+        }
+    }
     for(int k=0;k<Count;k++)
     {
         FVector V=Rand.VRand(); V.Z=FMath::Abs(V.Z)+.13;
@@ -414,6 +505,15 @@ void ARushController::ParticlesTick(float Dt)
                 for(int i:{-1,1})
                     Particles.Add({XYZ(A.p,A.height)+Across*i*46+Up*19,Direction,0,.32f,1.4f,5});
             }
+            if(A.down)
+            {
+                for(int k=0;k<4;k++)
+                {
+                    FVector Bubble=XYZ(A.p,A.height+55)+Rand.VRand()*68;
+                    Particles.Add({Bubble,FVector(0,0,Rand.FRandRange(55,166)),0,.81f,Rand.FRandRange(1.5,6.5),6});
+                }
+                continue;
+            }
             if(A.v.length()<180 || A.height>48 || A.riding) continue;
             for(int i:{-1,1})
             {
@@ -430,14 +530,19 @@ void ARushController::ParticlesTick(float Dt)
         auto& F=Particles[i];
         F.Age+=Dt;
         float T=F.Age/F.Life;
-        if(T>=1 || F.Position.Z<-8)
+        if(T>=1 || (F.Type!=6 && F.Position.Z<-8))
         {
             Particles.RemoveAtSwap(i,1,EAllowShrinking::No); continue;
         }
         FRotator Angle=FRotator::ZeroRotator;
         float R=F.Radius*FMath::Sqrt(1-T);
         FVector Size(R);
-        if(F.Type==5)
+        if(F.Type==6)
+        {
+            F.Position+=F.Velocity*Dt;
+            F.Position.X+=FMath::Sin(T*19)*Dt*24;
+        }
+        else if(F.Type==5)
         {
             if(F.Velocity.SizeSquared()>100) F.Position+=F.Velocity*Dt;
             Angle=F.Velocity.Rotation(); Size=FVector(1.27,R,R);
@@ -447,9 +552,17 @@ void ARushController::ParticlesTick(float Dt)
         {
             F.Velocity.Z-=Dt*(F.Type<2?980:595);
             F.Position+=F.Velocity*Dt;
+            if(F.Type==0)
+            {
+                Angle=F.Velocity.Rotation();
+                Size=FVector(R*(1+F.Velocity.Size()*.004),R,R*.73);
+            }
             if(F.Type>2) Angle=FRotator(T*742,F.Position.Y*4,T*380);
         }
-        Instances[F.Type].Emplace(Angle,F.Position,Size);
+        float FromLens=FVector::Distance(RigCamera->GetActorLocation(),F.Position);
+        if(FromLens<52) continue;
+        Size*=FMath::SmoothStep(52.f,232.f,FromLens);
+        Instances[F.Type==6?1:F.Type].Emplace(Angle,F.Position,Size);
     }
     for(int i=0;i<6;i++)
     {
@@ -469,7 +582,14 @@ void ARushController::Receive(const Rush::Event& E)
     else if(!Filming)
     {
         if(E.kind==Whistle) Call(Game.overtime?8:(Game.elapsed>0?11:1),true);
-        if(E.kind==Power && E.actor==0) Call(5);
+        if(E.actor==0)
+        {
+            if(E.kind==Power) Call(5);
+            if(E.kind==Smash) Call(26);
+            if(E.kind==Block) Call(Game.blocks%2?20:27);
+            if(E.kind==Breach && Game.players[0].surge>0) Call(28);
+            if(E.kind==Leap && Game.players[0].freeFall>0) Call(29);
+        }
         if(E.kind==Post) Call(6);
     }
     switch(E.kind)
@@ -497,10 +617,16 @@ void ARushController::Receive(const Rush::Event& E)
         case Hit: case Power: case Post: case Bump:
             Shake=E.kind==Power?6:2;
             Splash(P,E.kind==Power?600:330,17); break;
+        case Spray: case Dive: case Breach: case Leap:
+            Splash(P,E.kind==Breach?798:E.kind==Spray?671:573,E.kind==Spray?56:38); break;
         case Count: case Whistle: break;
         default: Splash(P,E.kind==Dash?510:388,22); break;
     }
-    Sound(int(E.kind),E.actor>0 && E.kind!=Goal?.43f:1.f);
+    FVector To=P-RigCamera->GetActorLocation();
+    float Right=FVector::DotProduct(To.GetSafeNormal(),RigCamera->GetActorRightVector());
+    bool Local=E.actor==0 || E.kind==Goal || E.kind==Whistle || E.kind==Count;
+    float Attenuation=Local?1:FMath::Clamp(1450.f/float(To.Size()+300),.18f,.78f);
+    Sound(int(E.kind),Attenuation,Local?0:Right*.85f);
 }
 void ARushController::Change(EPanel Next)
 {
@@ -524,14 +650,15 @@ void ARushController::StartRound()
 {
     Game.start(Level,static_cast<unsigned>(Rand.RandRange(1,65000)));
     Thirty=Ten=RideCalled=false;Speech=-1;NextSpeech=0;
-    Intro=InputTest?0:1.53f;
+    Intro=InputTest?0:1.53f; DiveMix=0; OnGlass=false; ExitStick={};
+    WaterBlast=FVector(10000,0,-1);
     Particles.Reset(); Highlight=0; Shake=0; Flash=0; Bank=0;
     Change(EPanel::Play); Snap=true;
     Sound(int(Rush::Effect::Count));
 }
 void ARushController::Act(int Index)
 {
-    Sound(12);
+    Sound(15);
     if(Index==14 && Panel==EPanel::Title) {Level=(Level+2)%3;Choice=1;SavePreferences();return;}
     if(Index==10) {Muted=!Muted;Speech=-1;SavePreferences();return;}
     if(Index==15) {NextSong();SavePreferences();return;}
@@ -650,7 +777,7 @@ void ARushController::ReadControls()
         if((PLATFORM_IOS || PLATFORM_ANDROID) && Count==5) Count=Panel==EPanel::Title?3:4;
         bool Next=Tap(EKeys::Down)||Tap(EKeys::S)||Tap(EKeys::Gamepad_DPad_Down)||Tap(EKeys::Gamepad_LeftStick_Down);
         bool Prev=Tap(EKeys::Up)||Tap(EKeys::W)||Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::Gamepad_LeftStick_Up);
-        if(Next||Prev) {Choice=(Choice+Count+(Next?1:-1))%Count;Sound(12,.55f);}
+        if(Next||Prev) {Choice=(Choice+Count+(Next?1:-1))%Count;Sound(15,.55f);}
         if(Panel==EPanel::Title && Choice==1)
         {
             if(Tap(EKeys::Left)||Tap(EKeys::Gamepad_DPad_Left)) {Level=(Level+2)%3; SavePreferences();}
@@ -666,7 +793,14 @@ void ARushController::ReadControls()
     Rush::Vec Analog={Axis(EKeys::Gamepad_LeftY),Axis(EKeys::Gamepad_LeftX)};
     if(Analog.length()>.16f) Move=Analog.unit()*FMath::Min(1.f,(Analog.length()-.16f)/.82f);
     if(Finger>=0) Move={float(-Stick.Y),float(Stick.X)};
-    Latched.move=Move.limit(1);
+    // Inputs follow the view on water. Freeze the basis on glass so a held stick
+    // carries the player through the far side of the arc without reversing.
+    ViewStick=Move.limit(1);
+    if(ViewStick.dot(ExitStick)<.78f || Game.phase!=Rush::Phase::Live) ExitStick={};
+    float Yaw=(OnGlass || ExitStick.length()>.5f)?WallYaw:Wide?0:CameraYaw;
+    float Rad=FMath::DegreesToRadians(Yaw);
+    Rush::Vec Ahead{FMath::Cos(Rad),FMath::Sin(Rad)};
+    Latched.move=(Ahead*Move.x+Ahead.right()*Move.y).limit(1);
     Latched.burst|=Tap(EKeys::LeftShift)||Tap(EKeys::LeftMouseButton)||Tap(EKeys::Gamepad_FaceButton_Left)||Tap(EKeys::Gamepad_RightTrigger);
     Latched.block|=Tap(EKeys::Q)||Tap(EKeys::MiddleMouseButton)||Tap(EKeys::Gamepad_RightShoulder);
     Latched.jump|=Tap(EKeys::SpaceBar)||Tap(EKeys::Gamepad_FaceButton_Bottom);
@@ -681,6 +815,12 @@ void ARushController::PlayerTick(float DeltaSeconds)
     ReadControls();
     if(Filming)
     {
+        if(TestFrame>=180 && TestFrame<420)
+        {
+            Latched.move={1,0};
+            Latched.dive=TestFrame>=190 && TestFrame<265;
+            if(TestFrame==300) Latched.burst=true;
+        }
         if(TestFrame==1080) Latched.block=true;
         if(TestFrame>=1084 && TestFrame<1145) Dt*=.28f;
         if(TestFrame>=1200 && TestFrame<1380)
@@ -690,7 +830,11 @@ void ARushController::PlayerTick(float DeltaSeconds)
             if(TestFrame==1249) Latched.burst=true;
             if(TestFrame>=1250 && TestFrame<1320) Dt*=.32f;
         }
-        if(TestFrame>=1380 && TestFrame<1860) Latched.move={0,1};
+        if(TestFrame>=1380 && TestFrame<1860)
+        {
+            Latched.move={0,1};
+            if(TestFrame>1718) Latched.move=(Game.ball.p-Game.players[0].p).unit();
+        }
     }
     if(Panel==EPanel::Display && ConfirmTime>0)
     {

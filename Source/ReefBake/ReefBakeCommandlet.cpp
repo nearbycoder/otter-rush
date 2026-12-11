@@ -121,10 +121,11 @@ UMaterial* Shader(const FString& Name)
     }
     if(Name==TEXT("Water"))
     {
-        for(int i=0;i<5;i++)
+        for(int i=0;i<10;i++)
         {
             auto* Track=NewObject<UMaterialExpressionVectorParameter>(Mat);
-            Track->ParameterName=FName(*FString::Printf(TEXT("Track%d"),i));
+            Track->ParameterName=i<5?FName(*FString::Printf(TEXT("Track%d"),i)):
+                i<9?FName(*FString::Printf(TEXT("Flow%d"),i-5)):FName(TEXT("Blast"));
             Track->DefaultValue=FLinearColor(4000,4000,0);
             Add(Track,Track->ParameterName);
         }

@@ -62,3 +62,57 @@ buttons.forEach((button, index) => button.addEventListener('click', () => {
   buttons.forEach(current => current.setAttribute('aria-pressed', String(current === button)));
   controls.forEach((field, i) => {field.textContent = schemes[index][i];});
 }));
+
+// Load only the selected angle and pause whenever the playbook is off screen.
+const replay = document.querySelector('.replay video');
+const toggle = document.querySelector('.playclip');
+const choices = [...document.querySelectorAll('[data-clip]')];
+const progress = document.querySelector('.meter i');
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let optedOut = motion.matches || Boolean(navigator.connection?.saveData);
+let onScreen = false;
+let animation;
+function showProgress(){
+  progress.style.transform='scaleX('+(replay.currentTime/replay.duration||0)+')';
+  if(!replay.paused) animation=requestAnimationFrame(showProgress);
+}
+function updatePlayer(){
+  const active=!replay.paused;
+  toggle.querySelector('use').setAttribute('href',active?'#pause':'#play');
+  toggle.setAttribute('aria-label',active?'Pause replay':'Play replay');
+  cancelAnimationFrame(animation);
+  showProgress();
+}
+function syncReplay(){
+  if(optedOut || !onScreen || movie.open || viewer.open || document.hidden) replay.pause();
+  else replay.play().catch(updatePlayer);
+}
+toggle.addEventListener('click',()=>{
+  optedOut=!replay.paused;
+  syncReplay();
+});
+choices.forEach(button=>button.addEventListener('click',()=>{
+  choices.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  const name=button.dataset.clip;
+  replay.poster='images/'+name+'.webp';
+  replay.setAttribute('aria-label',button.querySelector('strong').textContent+' replay');
+  replay.src='media/'+name+'.mp4';
+  optedOut=false;
+  // On a short phone the bottom choice can scroll the film out of view.
+  const bounds=replay.getBoundingClientRect();
+  if(bounds.top<0 || bounds.bottom>innerHeight) {
+    replay.scrollIntoView({block:'start',behavior:motion.matches?'instant':'smooth'});
+  }
+  syncReplay();
+}));
+replay.addEventListener('play',updatePlayer);
+replay.addEventListener('pause',updatePlayer);
+document.addEventListener('visibilitychange',syncReplay);
+for(const dialog of [viewer,movie]) {
+  new MutationObserver(syncReplay).observe(dialog,{attributes:true,attributeFilter:['open']});
+}
+new IntersectionObserver(([entry])=>{
+  onScreen=entry.isIntersecting;
+  syncReplay();
+},{threshold:.2}).observe(replay);
+motion.addEventListener('change',e=>{optedOut=e.matches;syncReplay()});

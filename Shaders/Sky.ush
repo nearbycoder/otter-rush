@@ -1,3 +1,4 @@
+if(Cam.z< -3.) return float3(.005,.167,.247);
 float3 d=-normalize(Eye);
 float3 dusk=lerp(float3(.104,.19,.40),float3(.68,.156,.093),pow(saturate(dot(d,normalize(float3(.76,.58,.12)))),6));
 float3 sky=lerp(dusk,float3(.009,.026,.128),smoothstep(-.09,.41,d.z));

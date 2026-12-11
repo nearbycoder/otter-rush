@@ -214,8 +214,8 @@ struct FOverlay
             if(r%2==0) Tab(X,R,904,36,Paint(0x153568),4,4);
             for(int i=0;i<4;i++) Text(Rows[r][i],Col[i],R,22,i?White:Mint,i==0);
         }
-        Text(TEXT("Keep swimming into the curved glass to ride over the roof."),X,Y+183,22,Lemon,true);
-        Text(TEXT("Jump off to strike from above, or release Dive for a rising shot."),X,Y+225,20,White);
+        Text(TEXT("Swim into the glass to ride the dome. Jump off to launch."),X,Y+183,22,Lemon,true);
+        Text(TEXT("Block or release a deep dive, then dash while SURGE is lit."),X,Y+225,20,White);
         Button(0,TEXT("BACK"),X,Y+298,296,62);
     }
     void Display()
@@ -320,9 +320,10 @@ struct FOverlay
     void Controls()
     {
         auto& A=PC.Game.players[0];
-        bool Charged=A.cooldown<=0;
-        float Ready=FMath::Clamp(1-A.cooldown/Rush::Recharge,0.f,1.f);
-        if(A.riding)
+        bool Bonus=A.surge>0 && A.dash<=0;
+        bool Charged=A.cooldown<=0 || Bonus;
+        float Ready=Bonus?1.f:FMath::Clamp(1-A.cooldown/Rush::Recharge,0.f,1.f);
+        if(A.riding && PC.Highlight<=0)
         {
             Plate(X,H-141,427,62,29,Ink,Deep,.12);
             Text(FString::Printf(TEXT("DOME RIDE     %.1f m     /     JUMP OFF"),A.height*.01f),X,H-150,21,Mint,true);
@@ -351,7 +352,7 @@ struct FOverlay
                 Text(T,TX,TY+R*.43,22,White,true);
                 if(Id==20 && !Charged) Ring(TX,TY,R,6,Lemon,Ready);
             };
-            Action(20,W-138,H-142,88,TEXT("DASH"),Charged?Lemon:Paint(0x89a5bf));
+            Action(20,W-138,H-142,88,Bonus?TEXT("SURGE"):TEXT("DASH"),Charged?Lemon:Paint(0x89a5bf));
             Action(21,W-121,H-327,68,TEXT("JUMP"),White);
             Action(23,W-311,H-279,66,TEXT("BLOCK"),A.guardDelay>0?Paint(0x869cbd):Paint(0xa5e2ff));
             Action(22,W-321,H-112,68,TEXT("DIVE"),Mint);
@@ -370,7 +371,7 @@ struct FOverlay
             Dot(85,V,42,Deep);Ring(85,V,40,3,Charged?Lemon:Sea);
             Plate(85,V,70,70,35,Charged?Paint(0xfffb6a):Paint(0x2064b5),Charged?Paint(0xff9e0b):Ink);
             Icon(7,85,V,23,Charged?Deep:Mint);
-            Text(A.down?TEXT("RELEASE DIVE"):TEXT("DASH"),197,V-14,20,White,true);
+            Text(A.down?TEXT("RELEASE DIVE"):Bonus?TEXT("SURGE"):TEXT("DASH"),197,V-14,20,White,true);
             if(!A.down) Text(Charged?TEXT("READY"):FString::Printf(TEXT("%.1fs"),A.cooldown),298,V-14,16,Charged?Lemon:Mint,true);
             for(int I=0;I<10;I++)
             {
@@ -384,7 +385,7 @@ struct FOverlay
                 Plate(179,V-67,251,42,19,Ink,Deep);
                 Text(A.guard>0?TEXT("BLOCKING"):FString::Printf(TEXT("BLOCK    %.1f s"),A.guardDelay),179,V-69,19,A.guard>0?Mint:White,true);
             }
-            if((PC.Game.elapsed>12 && !A.riding) || PC.MovieFrame()>=960) return;
+            if(PC.Game.elapsed>9 || PC.MovieFrame()>=0) return;
             float U=W-42;
             const TCHAR* Keys[]={TEXT("Esc"),TEXT("C"),TEXT("E"),TEXT("Space"),TEXT("Shift"),TEXT("Q")};
             const TCHAR* Pad[]={TEXT("Menu"),TEXT("Y"),TEXT("B"),TEXT("A"),TEXT("X"),TEXT("RB")};
@@ -486,7 +487,7 @@ void ARushHUD::DrawHUD()
             U.Ring(A,B+10,26,3,White,.72,PC->Age*.42);
             U.Ring(A,B+10,31,2,Mint,.57,-PC->Age*.32);
         }
-        if(Px.Z>0 && B>123 && (FMath::Abs(A-BX)>119 || FMath::Abs(B-22-BY)>114))
+        if((PC->Wide || P.riding) && Px.Z>0 && B>123 && (FMath::Abs(A-BX)>119 || FMath::Abs(B-22-BY)>114))
         {
             U.Plate(A,B-22,75,31,15,Mint,Sea); U.Text(TEXT("YOU"),A,B-23,18,Deep,true);
             U.Poly({{A-9,B-7},{A+9,B-7},{A,B+5}},Mint);

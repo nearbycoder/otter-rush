@@ -1,9 +1,10 @@
 """Build the in-game PCM bank from locally generated ElevenLabs audio.
-Run with the original Call00..14.mp3 and Track00..07.mp3 in Saved/Eleven.
+Run with the original Call00..14, Spot00..14, Alt00..01 and Track00..07 MP3s in Saved/Eleven.
 The 48 kHz stereo soundtrack and mono calls are mixed by RushAudio.cpp."""
 from pathlib import Path
 import subprocess,struct
 import numpy as np
+from horns import stadium_mix
 root=Path(__file__).resolve().parents[1]
 dest=root/'Content/Sound'
 dest.mkdir(parents=True,exist_ok=True)
@@ -51,12 +52,13 @@ def music(i,tempo):
     theta=np.linspace(0,np.pi/2,fade)[:,None]
     loop[-fade:]=x[right:right+fade]*np.cos(theta)+x[left:left+fade]*np.sin(theta)
     loop=normalize(loop,.155)
+    if i==5:loop=stadium_mix(loop,rate)
     seam=np.abs(loop[0]-loop[-1]).max()
     assert len(loop)>rate*18 and seam<.21 and np.isfinite(loop).all()
     print('Loop',i,round(len(loop)/rate,2),'s. Boundary delta',round(seam,4),'RMS',round(np.sqrt((loop**2).mean()),4))
     return loop
-def call(i):
-    x=read(f'Call{i:02d}',1)
+def call(i,group="Call"):
+    x=read(f'{group}{i:02d}',1)
     active=np.flatnonzero(np.abs(x[:,0])>.007)
     x=x[max(0,active[0]-2400):active[-1]+4800]
     fade=np.linspace(0,1,720)[:,None]
@@ -68,7 +70,8 @@ def write(f,x):
     f.write(pcm.tobytes())
 path=dest/'Glasswater.bank'
 with path.with_suffix('.tmp').open('wb') as f:
-    f.write(b'OTR1')
+    f.write(b'OTR2')
     for i,bpm in enumerate([120,128,112,132,120,160,124,136]):write(f,music(i,bpm))
-    for i in range(15):write(f,call(i))
+    for group,count in [('Call',15),('Spot',15),('Alt',2)]:
+        for i in range(count):write(f,call(i,group))
 path.with_suffix('.tmp').replace(path)

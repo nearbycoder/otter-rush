@@ -1,8 +1,8 @@
 # Otter Rush
 
-[Watch the gameplay trailer and explore the arena](https://nearbycoder.github.io/otter-rush/) · [1440p trailer](Media/Otter-Rush-Trailer.mp4)
+[Watch the 30-second trailer and replay four moves](https://nearbycoder.github.io/otter-rush/) · [1440p trailer](Media/Otter-Rush-Trailer.mp4)
 
-[![Otter Rush in the Glasswater Cup arena](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
+[![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
 **Single-player aquatic soccer for Mac.** Play for Tide alongside an AI teammate against two Coral otters. Attack the orange net and protect the blue one. The first team to score five wins. Otherwise, the leader after two minutes wins, with sudden death for a tie.
 
@@ -36,10 +36,12 @@ Use **Edit Otter Rush.command** to open the editor. The arena is assembled at ru
 | Repeat track | L | LB | Circular arrow on title or pause screen |
 | Toggle sound | M | | Speaker on title screen |
 
+- **Chase camera** — Move relative to the camera as it follows the ball. Switch to the wide view for a fixed, overhead view of both teams.
 - **Dome ride** — Swim straight into the curved side away from the goal mouth. Hold that direction across the crown. Steer to curve your line. Jump or dive to detach early.
 - **Block** — Press just before contact to reach beyond your normal collision radius and deflect an incoming shot. The active window lasts 0.41 seconds with 1.45 seconds between attempts.
 - **Air smash** — Jump, then dash through the ball while airborne to flip forward and drive the ball down.
-- **Breach** — Release Dive under the ball for a rising shot.
+- **Breach** — Release Dive under the ball for a rising shot. Hold Dive while airborne to cut a jump short and plunge back into the water.
+- **Surge** — A successful block, a wall launch, or surfacing after at least 0.38 seconds underwater gives you a short window to dash even if your normal dash is recharging.
 
 ## Project
 
@@ -65,14 +67,14 @@ CHECK_W=3840 CHECK_H=2160 Tools/check.sh
 Tools/check.sh -ReefRide -nosound
 ```
 
-The tests exercise 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer uses two bot rallies, scripted inputs for the save, jump and dome ride, and slow motion for the close-ups. All shots run in Unreal. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
+The tests exercise 150 seeded matches, goal physics, overtime, climbing and dismounts, blocking, air smashes and simulated input events. Screenshots go into `Saved/Checks`. The visual check stages match end states. The trailer combines two AI rallies with staged starts and scripted inputs for the dive, save, jump and dome crossing. Gameplay runs in Unreal. The edit adds slow motion, side cameras, animated type and a separate illustrated title card. The playbook shows isolated moves, and the gallery includes gameplay with the HUD. Controller and touch events have been tested at the input boundary. Physical devices and mobile packaging still need validation.
 
 After editing the Blender scenes, run `Tools/art.sh`. Use `Tools/art.sh --shaders` for material-only changes. The optional `--regenerate` switch rebuilds both Blender scenes from their scripts and overwrites edits to those scenes.
 
-For the trailer, run `Tools/trailer.sh` and then `Tools/web-video.sh`. The capture needs about 35 GB of temporary disk space in `Saved`, Python with NumPy, FFmpeg, and cwebp. The gameplay mix includes stadium, impact and water effects plus commentary. The trailer has a separate original score synthesized by [Tools/score.py](Tools/score.py).
+For the trailer, run `Tools/trailer.sh` and then `Tools/web-video.sh`. The capture needs about 35 GB of temporary disk space in `Saved`, Python with NumPy, FFmpeg, cwebp and Node with npm. The first edit installs the locked motion graphics dependencies in Tools. The gameplay mix includes stadium, impact and water effects plus commentary. [Tools/cuts.json](Tools/cuts.json) keeps video and sound in sync. [Tools/edit.cjs](Tools/edit.cjs) adds motion graphics and [Tools/score.py](Tools/score.py) mixes the trailer’s 160 BPM arrangement of High Water. The trailer can be rebuilt from the included game bank without a voice service.
 
 ## Audio and credits
 
-The game cycles through eight instrumental loops. Each plays twice before advancing unless repeat is selected. The tracks are Breakwater, Slipstream, Deep Blue, Overdrive, Riptide, High Water, Sunflare and Extra Time. The soundtrack uses Eleven Music, with 15 announcer calls from ElevenLabs. No live service or API key is required during play. The sound bank is included for use in the game. [Tools/soundbank.py](Tools/soundbank.py) describes the offline audio preparation process using the original local source recordings.
+The game cycles through eight instrumental loops. Each plays twice before advancing unless repeat is selected. The tracks are Breakwater, Slipstream, Deep Blue, Overdrive, Riptide, High Water, Sunflare and Extra Time. The soundtrack uses Eleven Music, with an original brass part on High Water by [Tools/horns.py](Tools/horns.py). The bank includes 32 ElevenLabs recordings across gameplay and the trailer, including separate takes for blocks, air smashes and Surge. No live service or API key is required during play. The sound bank is included for use in the game. [Tools/soundbank.py](Tools/soundbank.py) describes the offline audio preparation process using the original local source recordings.
 
-Check the applicable [ElevenLabs music terms](https://elevenlabs.io/music-terms) before commercial distribution. The website uses Barlow and Barlow Condensed under the [SIL Open Font License](docs/fonts/Barlow-LICENSE.txt).
+Check the applicable [ElevenLabs music terms](https://elevenlabs.io/music-terms) before commercial distribution. The [cover illustration](Media/Key-Art.png) was generated from a render of the Blender otters for the website and trailer end card. The website uses Barlow and Barlow Condensed under the [SIL Open Font License](docs/fonts/Barlow-LICENSE.txt).
