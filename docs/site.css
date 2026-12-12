@@ -30,7 +30,9 @@ nav a:hover,.inline:hover{color:var(--mint)}
 .source{gap:11px;padding:11px 23px;border-radius:7px;background:#64ffe7;color:#06214b;text-shadow:none;transform:skew(-7deg)}
 .source:hover{background:white}.source svg{transform:rotate(90deg);width:18px;height:18px}
 .hero{isolation:isolate;position:relative;display:grid;align-items:center;min-height:clamp(606px,50vw,930px);overflow:hidden;background:#032265}
-.hero:before,.team,.build:before{content:"";position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+/* WebKit replaces the artwork if generated content is applied to the image. */
+.hero:before,.build:before{content:"";z-index:-1}
+.hero:before,.team,.build:before{position:absolute;inset:0;width:100%;height:100%}
 .hero picture{display:contents}
 .team{object-fit:cover;object-position:60% 26%;z-index:-3}
 .hero:before{background:linear-gradient(91deg,#001130c9 0%,#001a5480 27%,transparent 53%),linear-gradient(0deg,#00123678,transparent 19%)}
