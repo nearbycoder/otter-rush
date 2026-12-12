@@ -1,6 +1,6 @@
 # Otter Rush
 
-[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.5.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
+[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.6.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
@@ -30,16 +30,18 @@ Open [the arena](https://nearbycoder.github.io/otter-rush/play/) in a WebGL 2 br
 Open **Settings** from the title or pause menu. Press **G** to pause directly into settings or **RB** in a menu. Use Tab and the arrow keys, a pointer, touch or the D-pad. **Apply** saves on this device. **Cancel** discards pending changes. **Defaults** restores the original values for review before applying.
 
 - Start with **High** for full detail, **Balanced** for a lighter load or **Performance** for lower-powered devices. Fine-tune render scale, model detail, crowd density and water spray separately. The resolution limit applies before render scale. The score and controls stay at display resolution.
-- Choose **Auto** to adapt to frame time, or use a fixed 1080p, 1440p or 4K limit. The arena renders up to the display's available pixels. Choose 30, 60 or 120 FPS, or leave presentation uncapped up to your refresh rate. Enable **Performance stats** to check actual FPS and render dimensions.
+- Choose **Auto** to adapt to frame time, or use a fixed 1080p, 1440p or 4K limit. The arena renders up to the display's available pixels. Choose 30, 60 or 120 FPS, or leave presentation uncapped up to your refresh rate. Enable **Performance stats** to check FPS, render dimensions and the 95th-percentile frame interval in milliseconds. Higher frame intervals mean slower frames.
 - The **Audio** tab controls music, announcer and sound effects. One mix applies to everyone on the same screen.
 
-See the [20-round playtest report](Tests/QualityPass.md) for test methods and renderer workload. Follow-up release tests with four underwater cameras at fixed 4K averaged 37.1 FPS locally over 120 frames and 58.8 FPS on the public game over 240 frames on the test Mac. Start with Auto for split-screen and enable performance stats to check your system.
+The [0.6.0 playtest report](Tests/QualityPass-0.6.md) covers 20 more rounds of testing. In four simultaneous 4K dives on an Apple M5 Max, the browser submitted 23.8% fewer triangles per frame than 0.5.0. Both versions averaged 60 FPS in the short comparison.
+
+A separate 3,600-frame run of the public game averaged 59 FPS with four players sharing one 4K screen, with a 16.8 ms 95th-percentile frame interval. One short dive window dropped to 32 FPS while another load test ran. All three dive windows averaged 60 FPS on an isolated rerun. Start with **Auto** for split screen. If frame times stay high, try a 1440p limit or Balanced detail.
 
 Press F for fullscreen where supported. Browsers can reserve Escape for leaving fullscreen, so P always pauses.
 
 ## Play offline
 
-The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.5.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
+The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.6.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
 
 - **Mac** — choose Apple silicon or Intel, unzip and open Otter Rush.app.
 - **Windows x64** — extract the full ZIP and run Otter Rush.exe in its folder.
@@ -79,10 +81,10 @@ Use **Edit Otter Rush.command** to open the editor. The arena is assembled at ru
 
 - **Chase camera** — Move relative to the camera as it follows the ball. Switch to the wide view for a fixed, overhead view of both teams.
 - **Dome ride** — Swim straight into the curved side away from the goal mouth. Hold that direction across the crown. Steer to curve your line. Jump or dive to detach early.
-- **Block** — Press just before contact to reach beyond your normal collision radius and deflect an incoming shot. The active window lasts 0.41 seconds with 1.45 seconds between attempts.
+- **Block** — Press just before contact to reach beyond your normal collision radius and deflect an incoming shot. The active window lasts 0.41 seconds with 1.45 seconds between attempts. You can press up to 90 ms before the cooldown ends.
 - **Air smash** — Jump, steer with small stick or key adjustments, then dash through the ball while airborne to flip forward and drive the ball down.
 - **Breach** — Follow the yellow ball marker through the transparent surface. Release Dive under the ball for a rising shot. Hold Dive while airborne to cut a jump short and plunge back into the water.
-- **Surge** — A successful block, a wall launch, or surfacing after at least 0.38 seconds underwater gives you a short window to dash even if your normal dash is recharging.
+- **Surge** — A successful block, a wall launch, or surfacing after at least 0.38 seconds underwater gives you a short window to dash even if your normal dash is recharging. Watch the meter change from **Hold dive** to **Release**, then press Dash while it says **Surge**.
 
 ## Project
 
