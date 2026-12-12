@@ -7,9 +7,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
   <title>Play Otter Rush — Glasswater Cup</title>
   <link rel="icon" href="../images/crest.svg">
-  <link rel="stylesheet" href="game.css?v=5">
+  <link rel="stylesheet" href="game.css?v=6">
   <link rel="preload" as="font" href="../fonts/display.woff2" type="font/woff2" crossorigin>
-  <script defer src="rush.js?v=5"></script>
+  <script defer src="rush.js?v=6"></script>
 </head>
 <body data-state="loading">
   <canvas id="pool" aria-label="Otter Rush aquatic soccer arena"></canvas>
@@ -65,7 +65,7 @@
     </section>
   </div>
   <div id="tools">
-    <button id="pixels" class="tool" title="Render resolution limit" aria-label="Render resolution limit">Auto</button>
+    <button id="settings" class="tool" title="Settings (G or RB)" aria-haspopup="dialog" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M2 6h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="17" r="3"/></svg>Settings</button>
     <button id="sound" class="tool" aria-label="Toggle sound">Sound on</button>
     <button id="music" class="tool" title="Next track (N)">♫ High Water ›</button>
     <button id="repeat" class="tool" aria-label="Repeat song" aria-pressed="false">↻</button>
@@ -84,6 +84,7 @@
         <tr><td>Dive</td><td>E / right click</td><td>B / LT</td><td>Hold Dive</td></tr>
         <tr><td>Block</td><td>Q / middle click</td><td>RB</td><td>Block</td></tr>
         <tr><td>View</td><td>C</td><td>Y</td><td>View button</td></tr>
+        <tr><td>Settings</td><td>G</td><td>RB in menu</td><td>Settings</td></tr>
         <tr><td>Pause</td><td>Esc / P</td><td>Menu</td><td>Ⅱ</td></tr>
       </tbody>
     </table>
@@ -91,6 +92,34 @@
     <p><b>Dome ride</b> Swim into a curved side and hold your direction across the roof. Jump or dive to launch off early.</p>
     <button class="primary" id="back">Got it</button>
   </dialog>
+  <div id="stats" hidden></div>
+  <dialog id="options" aria-labelledby="settingsTitle">
+    <header><h2 id="settingsTitle">Settings</h2><span id="buffer"></span></header>
+    <nav aria-label="Settings category">
+      <button id="graphicsTab" aria-controls="graphics" aria-pressed="true">Graphics</button>
+      <button id="audioTab" aria-controls="mix" aria-pressed="false">Audio</button>
+    </nav>
+    <section id="graphics">
+      <div id="presets" role="group" aria-label="Quality presets">
+        <button>Performance</button><button>Balanced</button><button>High</button>
+      </div>
+      <label>Resolution limit<select id="resolution">
+        <option value="0">Auto • up to 4K</option><option value="1">1080p</option>
+        <option value="2">1440p</option><option value="3">4K</option>
+      </select></label>
+      <label>Frame limit<select id="limit">
+        <option value="0">Uncapped</option><option value="30">30 FPS</option>
+        <option value="60">60 FPS</option><option value="120">120 FPS</option>
+      </select></label>
+      <div id="sliders"></div>
+      <label>Performance stats<input id="fps" type="checkbox" role="switch"></label>
+      <p id="hint"></p>
+    </section>
+    <section id="mix" hidden><div id="channels"></div><p>Adjust the mix for all players. The sound button mutes every channel.</p></section>
+    <footer><button id="reset">Defaults</button><button id="cancel">Cancel</button><button id="apply" class="primary">Apply</button></footer>
+    <span id="padHelp">D-pad to adjust · Menu to apply · B to cancel</span>
+  </dialog>
+  <div role="status" id="saveWarning" hidden>Storage unavailable. Settings apply to this session only.</div>
   <noscript>Enable JavaScript to play Otter Rush.</noscript>
 </body>
 </html>

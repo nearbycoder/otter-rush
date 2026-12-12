@@ -42,11 +42,17 @@ export class Gamepads {
       const {id}=device
       let pad=this.devices.get(index)
       if(!pad){
-        pad={index,id,down:[],taps:0,edge(n){return this.down[n]&&!this.previous[n]}}
+        pad={index,id,down:[],previous:[],taps:0,edge(n){return this.down[n]&&!this.previous[n]}}
         this.devices.set(index,pad)
       }
+      const next=pad.previous
       pad.previous=pad.down
-      pad.down=device.buttons.map(q=>q.pressed||q.value>.4)
+      pad.down=next
+      next.length=device.buttons.length
+      for(let i=0;i<next.length;i++){
+        const button=device.buttons[i]
+        next[i]=button.pressed||button.value>.4
+      }
       pad.dive=!!(pad.down[1]||pad.down[6])
       const x=-device.axes[1]||0,y=device.axes[0]||0,d=Math.hypot(x,y)
       const scale=d>.16?Math.min(1,(d-.16)/.82)/d:0

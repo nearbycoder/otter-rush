@@ -9,6 +9,25 @@ namespace
 {
 const FIntPoint Sizes[]={{0,0},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
 constexpr auto Section=TEXT("OtterRush");
+constexpr const TCHAR* Options[]={TEXT("Preset"),TEXT("RenderScale"),TEXT("Crowd"),TEXT("Spray"),TEXT("Motion"),
+    TEXT("FrameLimitIndex"),TEXT("Stats"),TEXT("MusicMix"),TEXT("VoiceMix"),TEXT("EffectsMix")};
+static_assert(UE_ARRAY_COUNT(Options)==FRushQuality::Resolution);
+}
+void FRushQuality::Load(const FString& File)
+{
+    *this=FRushQuality{};
+    for(int i=1;i<FRushQuality::Resolution;i++)
+    {
+        int Value=0;
+        if(!GConfig->GetInt(Section,Options[i],Value,File)) continue;
+        const int Max=i==FRushQuality::Stats?1:i==FRushQuality::Cap?3:100;
+        if(Value>=(i==FRushQuality::Render?50:0) && Value<=Max && (Max<100 || Value%5==0)) Values[i]=Value;
+    }
+    MatchPreset();
+}
+void FRushQuality::Save(const FString& File) const
+{
+    for(int i=1;i<FRushQuality::Resolution;i++) GConfig->SetInt(Section,Options[i],Values[i],File);
 }
 void ARushController::LoadPreferences()
 {
@@ -17,6 +36,8 @@ void ARushController::LoadPreferences()
     GConfig->GetInt(Section,TEXT("Level"),Level,GGameUserSettingsIni);
     GConfig->GetInt(Section,TEXT("Song"),Song,GGameUserSettingsIni);
     GConfig->GetBool(Section,TEXT("Repeat"),Repeat,GGameUserSettingsIni);
+    Quality.Load(GGameUserSettingsIni);
+    ApplyQuality();
     Song=FMath::Clamp(Song,0,7);
     Level=FMath::Clamp(Level,0,2);
     if(auto* U=GEngine->GetGameUserSettings())
@@ -37,6 +58,7 @@ void ARushController::SavePreferences()
     GConfig->SetInt(Section,TEXT("Level"),Level,GGameUserSettingsIni);
     GConfig->SetInt(Section,TEXT("Song"),Song,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("Repeat"),Repeat,GGameUserSettingsIni);
+    Quality.Save(GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 void ARushController::ChooseDisplay(int Index)

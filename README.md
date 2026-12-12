@@ -25,7 +25,15 @@ Select Calm, Sport or Pro for the bots. Press **Menu / Start** to pause and **B*
 
 Open [the arena](https://nearbycoder.github.io/otter-rush/play/) in a WebGL 2 browser, choose Calm, Sport or Pro, then select **Play solo**. The match runs locally. No account or voice service is needed. The first play loads the music and announcer. On phones, turn the screen sideways for the largest view of the field. If you switch tabs, play pauses automatically.
 
-Use **Auto** on the menu or pause screen to cycle through Auto, 1080p, 1440p and 4K. These limits apply to the 3D drawing buffer up to the device's native resolution. Auto adapts to frame time, and the HUD stays at display resolution. Press F for fullscreen where supported. Browsers can also reserve Escape for leaving fullscreen, so P always pauses.
+### Graphics and audio
+
+Open **Settings** from the title or pause menu. Press **G** to pause directly into settings or **RB** in a menu. Use Tab and the arrow keys, a pointer, touch or the D-pad. **Apply** saves on this device. **Cancel** discards pending changes. **Defaults** restores the original values for review before applying.
+
+- Start with **High** for full detail, **Balanced** for a lighter load or **Performance** for lower-powered devices. Fine-tune render scale, model detail, crowd density and water spray separately. The resolution limit applies before render scale. The score and controls stay at display resolution.
+- Choose **Auto** to adapt to frame time, or use a fixed 1080p, 1440p or 4K limit. The arena renders up to the display's available pixels. Choose 30, 60 or 120 FPS, or leave presentation uncapped up to your refresh rate. Enable **Performance stats** to check actual FPS and render dimensions.
+- The **Audio** tab controls music, announcer and sound effects. One mix applies to everyone on the same screen.
+
+Press F for fullscreen where supported. Browsers can reserve Escape for leaving fullscreen, so P always pauses.
 
 ## Play offline
 
@@ -43,7 +51,7 @@ The native Unreal Engine project includes a local game launcher. The Mac develop
 
 1. Clone this repository or download the main branch and extract it.
 2. Double-click **Play Otter Rush.command**. If the engine lives outside the launcher's search paths, launch from Terminal with the engine root set as shown below. The first run builds the project module and may take several minutes while Metal shaders compile.
-3. Select **Solo 2v2** with Calm, Sport or Pro bots, or select **Local Play** with one to four controllers. Choose **Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
+3. Select **Solo 2v2** with Calm, Sport or Pro bots, or select **Local Play** with one to four controllers. Open **Settings** to adjust render scale, crowd, spray, shake and flash, frame limit, FPS and the audio mix. From the title screen or solo pause menu, choose **Settings → Display** for native fullscreen or a specific resolution up to 3840 × 2160, subject to display support. Confirm a new setting within 12 seconds or the previous mode returns.
 
 ```sh
 export UE_ROOT="$HOME/UnrealEngine-5.9.0"

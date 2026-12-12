@@ -18,7 +18,7 @@ void ARushController::RunCheck(float Dt)
     if(CaptureIndex==1 && TestTime>3) {CleanShot=false;Shot(TEXT("Title"));CaptureIndex=16;}
     if(CaptureIndex==16 && TestTime>3.7) {Act(2);CaptureIndex=2;}
     if(CaptureIndex==2 && TestTime>4.3) Shot(TEXT("Guide"));
-    if(CaptureIndex==3 && TestTime>4.5) {Act(0);Act(3);++CaptureIndex;}
+    if(CaptureIndex==3 && TestTime>4.5) {Act(0);Act(13);++CaptureIndex;}
     if(CaptureIndex==4 && Panel==EPanel::Display && TestTime>4.73) Shot(TEXT("Display"));
     if(CaptureIndex==5 && Panel==EPanel::Display && TestTime>5) {ChooseDisplay(-1);CaptureIndex=3;Demo=true;StartRound();++CaptureIndex;}
     if(CaptureIndex==4 && TestTime>5.19) {Shot(TEXT("Dome"));CaptureIndex=40;}
@@ -107,15 +107,73 @@ void ARushController::RunInputTest()
             Contact(0,ETouchType::Ended,Width-119,70);
             Act(4); break;
         case 236:
-            Test(Panel==EPanel::Display,TEXT("pause to display"));
+            Test(Panel==EPanel::Quality,TEXT("pause to settings"));
+            Choice=FRushQuality::Resolution;Key(EKeys::Enter);break;
+        case 239:
+            Key(EKeys::Enter,IE_Released);
+            Test(Panel==EPanel::Display,TEXT("open display from settings"));
             ChooseDisplay(1);break;
         case 242:
             Test(ConfirmTime>0 && Selected==1,TEXT("resolution confirmation"));
             ConfirmTime=.01f;break;
         case 248:
-            Test(ConfirmTime==0 && Panel==EPanel::Paused && Selected==0,TEXT("timed display rollback"));
+            Test(ConfirmTime==0 && Panel==EPanel::Quality && Selected==0,TEXT("timed display rollback"));
+            Key(EKeys::Gamepad_DPad_Left);break;
+        case 251:
+            Key(EKeys::Gamepad_DPad_Left,IE_Released);
+            Test(Draft.Values[1]==85 && Draft.Values[2]==80 && Quality.Values[1]==100,TEXT("preset preview is isolated"));
+            Contact(0,ETouchType::Began,Width/2,Height/2-220);break;
+        case 254:
+            Contact(0,ETouchType::Moved,Width/2+100,Height/2-220);break;
+        case 257:
+            Test(Draft.Values[1]==75 && Draft.Values[0]==3,TEXT("touch drag for custom scale"));
+            Contact(0,ETouchType::Ended,Width/2+100,Height/2-220);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Checks/NativeQuality.png")),false,false);break;
+        case 261: Key(EKeys::Gamepad_Special_Right);break;
+        case 265:
+            Key(EKeys::Gamepad_Special_Right,IE_Released);
+            Test(Panel==EPanel::Paused && Quality.Values[1]==75 && Spectators>2000 && Spectators<2600,TEXT("commit settings and update crowd"));
+            Test(IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetInt()==75,TEXT("native screen percentage"));
+            Key(EKeys::G);break;
+        case 268:
+            Key(EKeys::G,IE_Released);Key(EKeys::Right);break;
+        case 271:
+            Key(EKeys::Right,IE_Released);Key(EKeys::Escape);break;
+        case 274:
+            Key(EKeys::Escape,IE_Released);
+            Test(Panel==EPanel::Paused && Quality.Values[1]==75,TEXT("cancel settings retains applied scale"));
+            OpenQuality();Choice=FRushQuality::Reset;Key(EKeys::Enter);break;
+        case 278: Key(EKeys::Enter,IE_Released);Key(EKeys::Gamepad_Special_Right);break;
+        case 282:
+        {
+            Test(Panel==EPanel::Paused && Quality.Values[1]==100 && Spectators==3008,TEXT("restore full quality and all spectators"));
+            const FString File=FConfigCacheIni::NormalizeConfigIniPath(FPaths::ConvertRelativePathToFull(
+                FPaths::CreateTempFilename(*FPaths::ProjectSavedDir(),TEXT("TestQuality"),TEXT(".ini"))));
+            // A file discovered via Find is read-only. Register the writable
+            // test file explicitly, then reload it from disk after flushing.
+            FConfigFile Blank;
+            GConfig->LoadFile(File,&Blank);
+            FRushQuality Saved;
+            Saved.SetPreset(1);
+            Saved.Values[FRushQuality::Music]=35;
+            Saved.Values[FRushQuality::Stats]=1;
+            Saved.Values[FRushQuality::Cap]=2;
+            Saved.Save(File);
+            GConfig->Flush(true,File);
+            GConfig->LoadFile(File);
+            FRushQuality Loaded;
+            Loaded.Load(File);
+            Test(Loaded.Values[1]==85 && Loaded.Values[FRushQuality::Music]==35 && Loaded.Values[FRushQuality::Stats]==1 &&
+                Loaded.Rate()==60,TEXT("quality, audio and frame cap round trip through separate ini"));
+            GConfig->SetInt(TEXT("OtterRush"),TEXT("FrameLimitIndex"),-1,File);
+            GConfig->SetInt(TEXT("OtterRush"),TEXT("RenderScale"),0,File);
+            Loaded.Load(File);
+            Test(Loaded.Values[1]==100 && Loaded.Rate()==0,TEXT("invalid settings recover safely"));
+            GConfig->Flush(true,File);
+            IFileManager::Get().Delete(*File);
             UE_LOG(LogTemp,Display,TEXT("ReefControls done | %d failures"),Failures);
             FPlatformMisc::RequestExit(false);break;
+        }
     }
 }
 void ARushController::RunRideTest(float Dt)
@@ -336,7 +394,14 @@ void ARushController::RunLocalTest()
         case 232:
             Test(Game.players[2].v.length()>100 && Game.players[3].v.length()>100,TEXT("two Coral bots"));
             Shot(TEXT("BotsCoop"));Tap(3,Menu);break;
-        case 235: Tap(3,Back);break;
+        case 234: TestTime=Game.clock;Tap(5,EKeys::Gamepad_RightShoulder);break;
+        case 235:
+            Test(Panel==EPanel::Quality && Client->IsSplitscreenForceDisabled(),TEXT("shared settings from player two"));
+            Tap(5,EKeys::Gamepad_DPad_Left);break;
+        case 236: Tap(5,Menu);break;
+        case 237:
+            Test(Panel==EPanel::Paused && Game.clock==TestTime && !Client->IsSplitscreenForceDisabled() && Quality.Values[1]==85,TEXT("apply restores both views while paused"));
+            Tap(3,Back);break;
         case 238: Tap(3,EKeys::Gamepad_FaceButton_Left);break;
         case 241: Tap(3,Join);Tap(5,Join);break;
         case 244: Tap(5,EKeys::Gamepad_FaceButton_Top);break;

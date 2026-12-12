@@ -178,9 +178,9 @@ struct FOverlay
         Hot(14,A+6,T,60,69); Hot(1,A,T,448,78);
         Button(5,TEXT("X    LOCAL PLAY   1 - 4"),A,T+84,446,72);
         Button(2,TEXT("HOW TO PLAY"),A,T+168,446,72,false,2);
+        Button(3,TEXT("SETTINGS"),A,T+252,446,72,false,3);
         if(!PLATFORM_IOS && !PLATFORM_ANDROID)
         {
-            Button(3,TEXT("DISPLAY"),A,T+252,446,72,false,3);
             Plate(W-106,69,132,56,27,PC.Choice==4?Lemon:Ink,PC.Choice==4?Paint(0xffae14):Deep);
             Icon(4,W-143,68,13,PC.Choice==4?Deep:White);
             Text(TEXT("QUIT"),W-86,67,20,PC.Choice==4?Deep:White,true);
@@ -251,7 +251,7 @@ struct FOverlay
         Text(Title,X,Y-18,70,Lemon,true,5);
         Text(Free>=0?TEXT("PRESS A ON A FREE CONTROLLER TO REJOIN"):Done?TEXT("MENU   REMATCH"):TEXT("MENU   RESUME"),X,Y+95,38,White,true);
         if(Free>=0 && PC.JoinedMask()) Text(TEXT("X   CONTINUE WITH BOTS"),X,Y+168,33,Lemon,true);
-        Text(TEXT("B   MAIN MENU"),X,Y+(Free>=0?239:168),32,Mint,true);
+        Text(Done?TEXT("B   MAIN MENU"):TEXT("RB   SETTINGS       B   MAIN MENU"),X,Y+(Free>=0?239:168),32,Mint,true);
     }
     void Guide()
     {
@@ -279,6 +279,47 @@ struct FOverlay
         Text(TEXT("Swim into the glass to ride the dome. Jump off to launch."),X,Y+183,22,Lemon,true);
         Text(TEXT("Block or release a deep dive, then dash while SURGE is lit."),X,Y+225,20,White);
         Button(0,TEXT("BACK"),X,Y+298,296,62);
+    }
+    void Settings()
+    {
+        using Q=FRushQuality;
+        Panel(1000,826);
+        Text(TEXT("SETTINGS"),X,Y-346,55,White,true,3);
+        const TCHAR* Labels[]={TEXT("QUALITY"),TEXT("RENDER SCALE"),TEXT("CROWD DENSITY"),TEXT("WATER SPRAY"),
+            TEXT("SHAKE & FLASH"),TEXT("FRAME LIMIT"),TEXT("SHOW FPS"),TEXT("MUSIC"),TEXT("ANNOUNCER"),TEXT("EFFECTS")};
+        const TCHAR* Modes[]={TEXT("PERFORMANCE"),TEXT("BALANCED"),TEXT("HIGH"),TEXT("CUSTOM")};
+        for(int i=0;i<Q::Resolution;i++)
+        {
+            const float B=Y-275+55*i;
+            const bool Active=PC.Choice==i;
+            const int Value=PC.Draft.Values[i];
+            Hot(i,X,B,886,54);
+            Tab(X,B,890,49,Active?Paint(0x0857a8):Paint(0x041b43,.78),3,8);
+            if(Active) Tab(X-437,B,6,44,Lemon,3);
+            Text(Labels[i],X-275,B,25,Active?Lemon:White,true);
+            if(i==Q::Preset || i==Q::Stats || i==Q::Cap)
+            {
+                FString Label;
+                if(i==Q::Preset) Label=Modes[Value];
+                if(i==Q::Stats) Label=Value?TEXT("ON"):TEXT("OFF");
+                if(i==Q::Cap) Label=Value?FString::Printf(TEXT("%d FPS"),PC.Draft.Rate()):FString(TEXT("DISPLAY SYNC"));
+                Text(Label,X+133,B,25,Mint,true);
+                for(int Dir:{-1,1}) Chevron(X+133+Dir*205,B,10,Dir,Active?Lemon:Mint);
+            }
+            else
+            {
+                const float Ratio=i==Q::Render?(Value-50)/50.f:Value/100.f;
+                Tab(X+100,B,380,9,Paint(0x315a92));
+                if(Ratio>0) Tab(X-90+190*Ratio,B,380*Ratio,9,Mint);
+                Dot(X-90+380*Ratio,B,12,Active?Lemon:Mint);
+                Text(FString::Printf(TEXT("%d%%"),Value),X+363,B,25,White);
+            }
+        }
+        if(!PC.Game.local && !PLATFORM_IOS && !PLATFORM_ANDROID) Button(Q::Resolution,TEXT("DISPLAY"),X-333,Y+304,211,64);
+        Button(Q::Reset,TEXT("DEFAULTS"),X-105,Y+304,213,64);
+        Button(Q::Cancel,TEXT("CANCEL"),X+114,Y+304,194,64);
+        Button(Q::Apply,TEXT("APPLY"),X+336,Y+304,210,64);
+        Text(TEXT("LEFT / RIGHT   ADJUST          MENU   APPLY          B   CANCEL"),X,Y+372,19,Mint,true);
     }
     void Display()
     {
@@ -479,7 +520,7 @@ struct FOverlay
             Button(1,TEXT("HOW TO PLAY"),X,Y-10,426,68,false,2);
             Button(2,TEXT("RESTART"),X,Y+82,426,68,false,11);
             Button(3,TEXT("MAIN MENU"),X,Y+174,426,68,false,12);
-            if(!PLATFORM_IOS && !PLATFORM_ANDROID) Button(4,TEXT("DISPLAY"),X,Y+266,426,68,false,3);
+            Button(4,TEXT("SETTINGS"),X,Y+266,426,68,false,3);
         }
         else
         {
@@ -523,6 +564,12 @@ void ARushHUD::DrawHUD()
     FOverlay U(Canvas,*PC);
     if(PC->MovieFrame()>=0 && PC->MovieFrame()<120) return;
     const int Seat=Viewer->LocalSeat;
+    if(PC->Panel==EPanel::Quality) {U.Settings();return;}
+    if(PC->Panel==EPanel::Play && PC->FrameRate>0 && Viewer==PC)
+    {
+        U.Tab(U.X,U.H-27,147,40,Deep,3,8);
+        U.Text(FString::Printf(TEXT("%.0f FPS"),PC->FrameRate),U.X,U.H-27,23,Mint,true);
+    }
     if(PC->Panel==EPanel::Lobby) { U.Lobby();return; }
     if(PC->Game.local)
     {
@@ -533,7 +580,7 @@ void ARushHUD::DrawHUD()
     if(PC->Panel==EPanel::Display) { U.Display();return; }
     if(PC->Panel==EPanel::Guide) { U.Guide();return; }
     if(PC->Panel!=EPanel::Play) { U.Other();return; }
-    if(PC->Flash>0) U.Tab(U.X,U.Y,U.W,U.H,Paint(0xfff5c6,PC->Flash));
+    if(PC->Flash>0) U.Tab(U.X,U.Y,U.W,U.H,Paint(0xfff5c6,PC->Flash*PC->Quality.Fraction(FRushQuality::Motion)));
     if(PC->Game.phase!=Rush::Phase::Goal)
     {
         auto& P=PC->Game.players[Seat];

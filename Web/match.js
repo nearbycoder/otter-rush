@@ -7,6 +7,8 @@ export async function loadMatch(bytes){
   const events=new Float32Array(api.memory.buffer,api.effects(),120)
   const frame=new Float32Array(api.memory.buffer,api.read(),148)
   const players=Array.from({length:4},()=>({}))
+  // The bridge writes these fixed slots in place on every 120 Hz tick.
+  const slots=players.map((_,i)=>frame.subarray(20+32*i,52+32*i))
   const pads=new Float32Array(api.memory.buffer,api.inputs(),16)
   const game={players,me:players[0],ball:{},local:false,wide:false,seats:[0]}
   function read(){
@@ -17,7 +19,7 @@ export async function loadMatch(bytes){
     players.forEach((p,i)=>{
       ;[p.x,p.y,p.z,p.vx,p.vy,p.vz,p.fx,p.fy,p.dash,p.cool,p.surge,p.blockCool,p.block,p.flip,p.plunge,
         p.down,p.depth,p.sinking,p.ride,p.travel,p.pace,p.ex,p.ey,p.mx,p.my,p.along,p.up,p.cx,p.cy,p.cz,
-        p.fall,p.breach]=frame.subarray(20+32*i)
+        p.fall,p.breach]=slots[i]
     })
     return game
   }

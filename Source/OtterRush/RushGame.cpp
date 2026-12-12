@@ -301,7 +301,7 @@ void ARushController::UpdateLens(float Dt)
     else
     {
         View.update(Game,Wide,Dt,Snap);
-        Loc=XYZ(View.pos,View.z+FMath::Sin(Age*84)*Shake);
+        Loc=XYZ(View.pos,View.z+FMath::Sin(Age*84)*Shake*Quality.Fraction(FRushQuality::Motion));
         Rot=FRotator(View.pitch,View.yaw,View.roll);
         Fov+=View.fov-88;
         if(Intro>0)
@@ -395,8 +395,12 @@ void ARushController::UpdateLens(float Dt)
 }
 void ARushController::Splash(FVector Pos,float Power,int Count)
 {
-    if(Particles.Num()>820) return;
-    if(Pos.Z<35 && Count>=18)
+    const float Density=Quality.Fraction(FRushQuality::Spray);
+    if(Particles.Num()>=820*Density) return;
+    const bool JetBurst=Count>=18;
+    Count=FMath::RoundToInt(Count*Density);
+    if(!Count) return;
+    if(Pos.Z<35 && JetBurst)
     {
         WaterBlast=FVector(Pos.X,Pos.Y,Age);
         for(int k=0;k<Count*2;k++)
@@ -422,9 +426,9 @@ void ARushController::Splash(FVector Pos,float Power,int Count)
 void ARushController::ParticlesTick(float Dt)
 {
     TrailTime-=Dt; RippleDelay-=Dt;
-    if(TrailTime<=0 && Panel==EPanel::Play && Game.phase==Rush::Phase::Live)
+    if(TrailTime<=0 && Quality.Values[FRushQuality::Spray] && Panel==EPanel::Play && Game.phase==Rush::Phase::Live)
     {
-        TrailTime=.044f;
+        TrailTime=.044f/Quality.Fraction(FRushQuality::Spray);
         for(auto& A:Game.players)
         {
             if(A.riding || A.dash>0)
@@ -459,7 +463,8 @@ void ARushController::ParticlesTick(float Dt)
             }
         }
     }
-    TArray<FTransform> Instances[6];
+    auto& Instances=ParticleTransforms;
+    for(auto& Batch:Instances) Batch.Reset();
     for(int i=Particles.Num()-1;i>=0;i--)
     {
         auto& F=Particles[i];
@@ -501,6 +506,11 @@ void ARushController::ParticlesTick(float Dt)
     }
     for(int i=0;i<6;i++)
     {
+        if(Instances[i].Num() && Fx[i]->GetInstanceCount()==Instances[i].Num())
+        {
+            Fx[i]->BatchUpdateInstancesTransforms(0,Instances[i],true,true,true);
+            continue;
+        }
         if(Fx[i]->GetInstanceCount()) Fx[i]->ClearInstances();
         if(Instances[i].Num()) Fx[i]->AddInstances(Instances[i],false,true,false);
     }
@@ -611,7 +621,7 @@ void ARushController::Act(int Index)
         if(Index==0) StartRound();
         if(Index==1) {Level=(Level+1)%3;SavePreferences();}
         if(Index==2) Change(EPanel::Guide);
-        if(Index==3) Act(13);
+        if(Index==3) OpenQuality();
         if(Index==4) UKismetSystemLibrary::QuitGame(this,this,EQuitPreference::Quit,false);
     }
     else if(Panel==EPanel::Guide) Change(BeforeGuide);
@@ -620,7 +630,7 @@ void ARushController::Act(int Index)
         if(Index==0) Change(EPanel::Play);
         else if(Index==1) Change(EPanel::Guide);
         else if(Index==2) StartRound();
-        else if(Index==4) Act(13);
+        else if(Index==4) OpenQuality();
         else Change(EPanel::Title);
     }
     else if(Panel==EPanel::Results)
@@ -641,6 +651,10 @@ void ARushController::ReadControls()
     if(SX<=0 || SY<=0) return;
     Scale=FMath::Min(SX/BaseW,SY/BaseH); Width=SX/Scale; Height=SY/Scale;
     auto Tap=[&](FKey Key){ return WasInputKeyJustPressed(Key); };
+    if(Panel==EPanel::Quality) {QualityControls();return;}
+    if(Tap(EKeys::G) && Panel==EPanel::Play) {Change(EPanel::Paused);OpenQuality();return;}
+    if((Tap(EKeys::G) || Tap(EKeys::Gamepad_RightShoulder)) &&
+       (Panel==EPanel::Title || Panel==EPanel::Paused)) {OpenQuality();return;}
     if(Game.local || Panel==EPanel::Lobby || !Presses.IsEmpty())
     {
         LocalControls();
@@ -718,13 +732,13 @@ void ARushController::ReadControls()
         }
         int Count=Panel==EPanel::Guide?1:(Panel==EPanel::Results?2:5);
         if(Panel==EPanel::Display) Count=ConfirmTime>0?2:6;
-        if((PLATFORM_IOS || PLATFORM_ANDROID) && Count==5) Count=Panel==EPanel::Title?3:4;
+
         bool Next=Tap(EKeys::Down)||Tap(EKeys::S)||Tap(EKeys::Gamepad_DPad_Down)||Tap(EKeys::Gamepad_LeftStick_Down);
         bool Prev=Tap(EKeys::Up)||Tap(EKeys::W)||Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::Gamepad_LeftStick_Up);
         if((Next||Prev) && Panel==EPanel::Title)
         {
             constexpr int Order[]={0,1,5,2,3,4};
-            int N=(PLATFORM_IOS||PLATFORM_ANDROID)?4:6;
+            int N=(PLATFORM_IOS||PLATFORM_ANDROID)?5:6;
             int AtIndex=0;
             while(AtIndex<N && Order[AtIndex]!=Choice) ++AtIndex;
             Choice=Order[(AtIndex+N+(Next?1:-1))%N];
@@ -761,6 +775,13 @@ void ARushController::PlayerTick(float DeltaSeconds)
     float Dt=(LocalTest||InputTest||RideTest||Filming)?1.f/60:FMath::Min(DeltaSeconds,.10f);
     if(Filming && !FilmFrame()) return;
     ReadControls();
+    if(Quality.Values[FRushQuality::Stats] && Panel==EPanel::Play)
+    {
+        SampleTime+=DeltaSeconds;
+        ++SampleFrames;
+        if(SampleTime>=.5f) {FrameRate=SampleFrames/SampleTime;SampleTime=0;SampleFrames=0;}
+    }
+    else {SampleTime=0;SampleFrames=0;FrameRate=0;}
     if(Filming)
     {
         if(TestFrame>=180 && TestFrame<420)

@@ -4,6 +4,12 @@ export class Sound {
     this.get=get;this.refresh=refresh;this.song=5;this.muted=false;this.repeat=false
     this.speechAt=0;this.loops=0;this.change=0
   }
+  configure(values){
+    this.mix=values
+    if(this.ctx)for(const [key,bus] of Object.entries(this.buses)){
+      bus.gain.setTargetAtTime(values[key]/100,this.ctx.currentTime,.015)
+    }
+  }
   start(){
     if(this.muted||!window.AudioContext)return
     if(this.ctx){this.ctx.resume();return}
@@ -13,11 +19,17 @@ export class Sound {
     const limiter=c.createDynamicsCompressor()
     limiter.threshold.value=-8;limiter.knee.value=10;limiter.ratio.value=5
     master.connect(limiter).connect(c.destination)
+    this.buses={}
+    for(const key of ['musicMix','voiceMix','effectsMix']){
+      const bus=this.buses[key]=c.createGain()
+      bus.gain.value=this.mix[key]/100
+      bus.connect(master)
+    }
     this.music=c.createGain()
     this.music.gain.value=.78
     this.tone=c.createBiquadFilter()
     this.tone.frequency.value=17000
-    this.music.connect(this.tone).connect(master)
+    this.music.connect(this.tone).connect(this.buses.musicMix)
     this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
     const data=this.noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -61,14 +73,14 @@ export class Sound {
     this.refresh()
   }
   say(id,priority=false){
-    if(this.muted||!this.calls||!this.times[id])return
+    if(this.muted||!this.mix.voiceMix||!this.calls||!this.times[id])return
     const c=this.ctx,t=c.currentTime
     if(!priority && t<this.speechAt)return
     if(this.voice)this.voice.stop()
     const [offset,duration]=this.times[id]
     this.voice=c.createBufferSource()
     this.voice.buffer=this.calls
-    this.voice.connect(this.master)
+    this.voice.connect(this.buses.voiceMix)
     this.voice.start(t,offset+1105/48000,duration)
     this.speechAt=t+duration+(priority?1.2:4)
     this.music.gain.cancelScheduledValues(t)
@@ -92,7 +104,7 @@ export class Sound {
       src.connect(env)
     }
     env.gain.setValueAtTime(0,t).linearRampToValueAtTime(level,t+.009).exponentialRampToValueAtTime(.0001,t+duration)
-    env.connect(this.master);src.start(t);src.stop(t+duration)
+    env.connect(this.buses.effectsMix);src.start(t);src.stop(t+duration)
   }
   event(game,name,i){
     if(name==='count')this.sfx(670,660,.19,.21)

@@ -13,7 +13,25 @@ class UMaterialInstanceDynamic;
 class UAudioComponent;
 class USoundWaveProcedural;
 
-enum class EPanel { Title, Guide, Play, Paused, Results, Display, Lobby };
+enum class EPanel { Title, Guide, Play, Paused, Results, Display, Lobby, Quality };
+struct FRushQuality
+{
+    // Row order is shared by the canvas, input and saved preferences.
+    enum ERow { Preset, Render, Fans, Spray, Motion, Cap, Stats, Music, Voice, Effects, Resolution, Reset, Cancel, Apply };
+    int Values[Resolution]={2,100,100,100,100,0,0,100,100,100};
+    static constexpr int Rates[]={0,30,60,120};
+    int Rate() const { return Rates[Values[Cap]]; }
+    float Fraction(int Row) const { return Values[Row]*.01f; }
+    void SetPreset(int Index);
+    void MatchPreset();
+    void Save(const FString& File) const;
+    void Load(const FString& File);
+};
+struct FRushStand
+{
+    UInstancedStaticMeshComponent* Mesh;
+    TArray<FTransform> Fans;
+};
 struct FRushParticle
 {
     FVector Position, Velocity;
@@ -60,6 +78,8 @@ public:
     Rush::Match Game;
     EPanel Panel=EPanel::Title;
     int Choice=0, Level=1, Selected=0;
+    FRushQuality Quality, Draft;
+    float FrameRate=0;
     int Song=5;
     bool Repeat=false, CleanShot=false;
     float ConfirmTime=0,Highlight=0;
@@ -114,6 +134,15 @@ private:
     FIntPoint OriginalSize{};
     void FillStand(UStaticMeshComponent* Seats,int Team,int Sector);
     void ChooseDisplay(int Index);
+    EPanel BeforeQuality=EPanel::Title;
+    TArray<FRushStand> Stands;
+    TArray<FTransform> ParticleTransforms[6];
+    int DragRow=-1, DragFinger=-1, SampleFrames=0;
+    float SampleTime=0;
+    void OpenQuality();
+    void QualityControls();
+    void ApplyQuality();
+    void UpdateCrowd();
     void LoadPreferences();
     void SavePreferences();
     UPROPERTY() TObjectPtr<UAudioComponent> Audio;

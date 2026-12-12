@@ -1,7 +1,7 @@
 {
   "name": "otter-rush",
   "productName": "Otter Rush",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Otter Rush — Glasswater Cup, offline WebGL edition",
   "private": true,
   "main": "main.cjs",

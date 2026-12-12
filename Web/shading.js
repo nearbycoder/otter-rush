@@ -38,9 +38,13 @@ export function materials() {
         attribute float finish;
         vec3 swell(vec3 SurfacePt,float ClockTime){${glsl(waves)}}
         void main(){
-          vec4 world=modelMatrix*vec4(position,1.);
+          mat4 object=modelMatrix;
+          #ifdef USE_INSTANCING
+            object*=instanceMatrix;
+          #endif
+          vec4 world=object*vec4(position,1.);
           Pt=world.xyz*mirror;
-          Norm=normalize(mat3(modelMatrix)*normal)*mirror;
+          Norm=normalize(mat3(object)*normal)*mirror;
           Coords=vec2(finish,0.);Dye=enamel;
           ${wet?'world.xyz+=swell(Pt,Seconds);':''}
           gl_Position=projectionMatrix*viewMatrix*world;
@@ -66,12 +70,16 @@ export function materials() {
     shell:paint(glass,true),ribs:paint(ribs+'\n'+surface,true),net:paint(net+'\n'+surface,true)}
 }
 
-export async function unpack(bytes){
+async function decode(bytes){
   const body=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const data=await new Response(body).arrayBuffer()
   const len=new DataView(data).getUint32(0,true)
   const header=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,len)))
-  let at=4+len
+  return {header,data,start:4+len}
+}
+export async function unpack(bytes,detail){
+  const [{header,data,start},lod]=await Promise.all([decode(bytes),decode(detail)])
+  let at=start
   const models={}
   function take(Type,size){
     const view=new Type(data,at,size)
@@ -89,5 +97,14 @@ export async function unpack(bytes){
     models[name]=geo
   }
   if(at!==data.byteLength) throw Error('Damaged arena file')
+  at=lod.start
+  for(const [name,n] of lod.header){
+    const high=models[name],low=new T.BufferGeometry()
+    for(const [key,attr] of Object.entries(high.attributes))low.setAttribute(key,attr)
+    low.setIndex(new T.BufferAttribute(new Uint16Array(lod.data,at,n),1))
+    high.userData.low=low
+    at+=n*2
+  }
+  if(at!==lod.data.byteLength)throw Error('Damaged detail file')
   return models
 }

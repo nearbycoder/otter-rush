@@ -184,7 +184,8 @@ void ARushController::SoundTick()
         Arena[1][ReflectionIndex]=Out+Side+EchoL*.31f;
         ReflectionIndex=(ReflectionIndex+1)%8192;
         float Broadcast=0;
-        const bool Speaking=Speech>=0;
+        const bool Speaking=Speech>=0 && Quality.Values[FRushQuality::Voice]>0;
+        if(!Speaking) Speech=-1;
         Duck+=((Speaking?.25f:1.f)-Duck)*(Speaking?.0014f:.00012f);
         if(Speaking)
         {
@@ -204,8 +205,8 @@ void ARushController::SoundTick()
             float Volume=Panel==EPanel::Play?.65f+Roar*.09f:.62f;
             float Wet=Out+(Channel?Side:-Side)+.23f*(Channel?EchoR:EchoL);
             Lowpass[Channel]+=.099f*(Wet-Lowpass[Channel]);
-            float Mix=FMath::Lerp(Wet,Lowpass[Channel],Depth*.96f)+Broadcast;
-            Mix+=SongSample*(Duck*Volume*(1-ImpactDip)*(1-.41f*Depth)/32768);
+            float Mix=FMath::Lerp(Wet,Lowpass[Channel],Depth*.96f)*Quality.Fraction(FRushQuality::Effects)+Broadcast*Quality.Fraction(FRushQuality::Voice);
+            Mix+=SongSample*(Quality.Fraction(FRushQuality::Music)*Duck*Volume*(1-ImpactDip)*(1-.41f*Depth)/32768);
             Buffer.Add(Muted?0:int16(FMath::Tanh(Mix*1.08f)*30500));
         }
         if(SoundReady && !Filming)

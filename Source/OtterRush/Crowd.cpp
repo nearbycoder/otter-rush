@@ -37,6 +37,26 @@ void ARushController::FillStand(UStaticMeshComponent* Seats,int Team,int Sector)
         Fans->SetCastShadow(false);
         Fans->RegisterComponent();
         Fans->AddInstances(Instances[k],false,false,false);
+        Stands.Add({Fans,MoveTemp(Instances[k])});
         FixedStadium.Add({Fans,Fans->GetComponentTransform()});
+    }
+}
+
+void ARushController::UpdateCrowd()
+{
+    Spectators=0;
+    const float Density=Quality.Fraction(FRushQuality::Fans);
+    // Each variant has its own stable, randomized seats in every section.
+    // Sample across the full list so lower settings still fill the upper tiers.
+    TArray<FTransform> Visible;
+    for(auto& Stand:Stands)
+    {
+        const int Total=Stand.Fans.Num(),Count=FMath::RoundToInt(Total*Density);
+        Spectators+=Count;
+        if(Stand.Mesh->GetInstanceCount()==Count) continue;
+        Stand.Mesh->ClearInstances();
+        Visible.Reset(Count);
+        for(int i=0;i<Count;i++) Visible.Add(Stand.Fans[i*Total/Count]);
+        if(Count) Stand.Mesh->AddInstances(Visible,false,false,false);
     }
 }

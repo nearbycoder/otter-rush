@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild main.js --bundle --loader:.ush=text --format=iife --target=es2022 --minify --legal-comments=none --outfile=../docs/play/rush.js && node -e \"require('fs').copyFileSync('node_modules/three/LICENSE','../docs/play/three-license.txt')\"",
-    "test": "node verify.mjs"
+    "test": "node verify.mjs && node quality-test.mjs"
   },
   "dependencies": { "three": "0.187.0" },
   "devDependencies": { "esbuild": "0.28.2" }

@@ -1,0 +1,135 @@
+const fs=require('node:fs')
+module.exports=async({mode,p,assert,state,tap,start,frame,bench})=>{
+  const click=id=>p.locator('#'+id).click()
+  const value=id=>p.locator('#'+id).inputValue()
+  const size=()=>p.locator('#pool').evaluate(c=>[c.width,c.height])
+  const open=()=>p.keyboard.press('g')
+  const slider=async(id,n)=>{
+    await p.locator('#'+id).focus()
+    await p.keyboard.press('Home')
+    for(let i=0;i<n;i++)await p.keyboard.press('ArrowRight')
+  }
+  const snap=async name=>{
+    fs.mkdirSync('Saved/Checks',{recursive:true})
+    await frame();await p.screenshot({path:'Saved/Checks/Quality'+name+'.png'})
+  }
+  if(mode==='settings'){
+    await click('settings');await snap('Desktop')
+    await p.getByRole('button',{name:'Performance',exact:true}).click()
+    assert.equal(await value('scale'),'70')
+    await slider('scale',5);await slider('spray',0);await slider('crowd',0)
+    await p.selectOption('#limit','30');await click('fps')
+    await click('audioTab');await slider('musicMix',8);await slider('voiceMix',0);await slider('effectsMix',14)
+    await snap('Mix');await click('apply');assert.deepEqual(await size(),[960,540])
+    await p.reload();await state('menu');await open()
+    assert.equal(await value('limit'),'30')
+    await click('audioTab')
+    for(const [id,v] of [['musicMix',40],['voiceMix',0],['effectsMix',70]])assert.equal(+(await value(id)),v)
+    await click('reset');await click('cancel');assert.deepEqual(await size(),[960,540])
+    await start(1);await bench('30 FPS');await snap('Stats')
+    assert.match(await p.innerText('#stats'),/^(29|30|31) FPS/)
+    await open();await state('paused');await click('reset');await click('apply')
+    assert.deepEqual(await size(),[1280,720]);await click('go');await state('playing')
+    assert(!await p.locator('#stats').isVisible())
+  }else if(mode==='pad'){
+    await tap(5);assert(await p.isVisible('#options'));await tap(5);await tap(13);await tap(14)
+    assert.equal(await value('musicMix'),'95')
+    await tap(4);await tap(13);await tap(13);await tap(0);await tap(9)
+    assert.deepEqual(await size(),[896,504])
+    await start(4);await bench('Low');await snap('FastFour')
+    await tap(9,3);await state('paused');await tap(5,3)
+    await tap(13);await tap(13);await tap(13);await tap(13);await tap(0);await tap(9)
+    await state('paused');assert.deepEqual(await size(),[1280,720])
+    await tap(9,2);await state('playing');await frame();await snap('FullFour')
+    await tap(9);await tap(5);await tap(1);await state('paused');await tap(9);await state('playing')
+  }else if(mode==='mobile'){
+    for(const [width,height] of [[390,844],[844,390],[320,568],[667,375],[3840,2160]]){
+      await p.setViewportSize({width,height})
+      await p.locator('#settings').tap()
+      await snap(String(width))
+      assert(await p.locator('#options').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await p.locator('#scale').tap({position:{x:15,y:17}})
+      assert(+(await value('scale'))<100)
+      await p.locator('#reset').tap();await p.locator('#apply').tap()
+    }
+    await start(1);await open()
+    for(const [i,w,h] of [[1,1920,1080],[2,2560,1440],[3,3840,2160]]){
+      await p.selectOption('#resolution',String(i));await click('apply')
+      assert.deepEqual(await size(),[w,h]);await state('paused');await open()
+    }
+    await p.keyboard.press('Escape');await click('go');await state('playing')
+    await p.setViewportSize({width:991,height:583});await frame()
+    assert.deepEqual(await size(),[991,583])
+  }else if(mode==='adaptive'){
+    await start(1)
+    await p.evaluate(()=>{
+      const until=performance.now()+3300
+      function stress(){
+        const stop=performance.now()+38
+        while(performance.now()<stop){}
+        if(performance.now()<until)requestAnimationFrame(stress)
+      }
+      requestAnimationFrame(stress)
+    })
+    await p.waitForFunction(()=>document.querySelector('#pool').width<1280,null,{timeout:7000})
+    console.log('Scaled down',await size())
+    await p.waitForFunction(()=>document.querySelector('#pool').width===1280,null,{timeout:30000})
+    console.log('Recovered',await size())
+    await state('playing')
+  }else if(mode==='4k'){
+    await p.setViewportSize({width:3840,height:2160})
+    await open();await p.selectOption('#resolution','3');await click('apply')
+    await start(4);assert.deepEqual(await size(),[3840,2160])
+    await p.evaluate(()=>{for(const pad of pads)pad.buttons[6].pressed=true})
+    await p.waitForFunction(()=>[...document.querySelectorAll('.badge')].every(e=>e.textContent.includes('Dive')))
+    await bench('4K four dives')
+    await p.evaluate(()=>{for(const pad of pads){pad.buttons[6].pressed=false;pad.axes[0]=pad.index<2?-1:1}})
+    await tap(3,2)
+    await p.waitForFunction(()=>document.querySelectorAll('.badge')[2].textContent.includes('Wide'))
+    await snap('Mixed4k')
+    await tap(9,1);await tap(5,3);await p.selectOption('#resolution','2');await click('apply')
+    await tap(9);await state('playing');assert.deepEqual(await size(),[2560,1440])
+    await bench('1440p four views')
+    await p.setViewportSize({width:1261,height:719});await frame();assert.deepEqual(await size(),[1261,719])
+    await snap('Odd')
+  }else if(mode==='recovery'){
+    await p.evaluate(()=>localStorage.setItem('otter-rush.settings.v1','bad json'))
+    await p.reload();await state('menu');await open()
+    assert.equal(await value('scale'),'100')
+    await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('storage disabled')}})
+    await slider('scale',5);await click('apply');assert(await p.isVisible('#saveWarning'))
+    assert.deepEqual(await size(),[960,540])
+    await start(2);await tap(9,1);await tap(5,1)
+    await p.evaluate(()=>pads[0]=null);await frame()
+    await tap(1,1);await state('paused')
+    assert.equal(await p.locator('#go').isVisible(),false)
+    await tap(0,3);await tap(9,3);await state('playing')
+    assert.equal(await p.locator('.pane:not([hidden])').count(),2)
+    await p.setViewportSize({width:1291,height:757});await frame()
+    assert.deepEqual(await size(),[968,568])
+  }else if(mode==='match'){
+    await open();await click('fps');await click('apply')
+    await start(1)
+    const init=await p.innerText('#clock')
+    await p.keyboard.down('w')
+    await p.keyboard.press('Space');await p.waitForTimeout(175);await p.keyboard.press('Shift')
+    await p.waitForTimeout(1250);await p.keyboard.up('w')
+    await p.keyboard.down('e');await p.waitForTimeout(460);await snap('Dive')
+    await p.keyboard.up('e');await p.keyboard.press('c')
+    await p.keyboard.down('a');await p.waitForTimeout(2800);await snap('Ride')
+    await p.keyboard.up('a');await p.keyboard.press('c')
+    for(let i=0;i<60&&await p.getAttribute('body','data-state')==='playing';i++){
+      const k=i%3===0?'w':i%3===1?'d':'a'
+      await p.keyboard.down(k)
+      await p.keyboard.press(['q','Shift','Space'][i%3])
+      await p.waitForTimeout(1000);await p.keyboard.up(k)
+      if(i%8===0)console.log(init,i,await p.innerText('#clock'),await p.innerText('#stats'))
+      if(i===10)await snap('Action')
+    }
+    await p.waitForFunction(()=>document.body.dataset.state==='finished',null,{timeout:190000})
+    await snap('Result');console.log(await p.innerText('#copy'))
+    await p.locator('#go').click();await state('playing')
+    await p.waitForFunction(()=>document.querySelector('#clock').textContent==='2:00')
+  }else throw Error(mode)
+  console.log('PASS',mode)
+}

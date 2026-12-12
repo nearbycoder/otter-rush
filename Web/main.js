@@ -1,3 +1,5 @@
+import {preferences,setupSettings} from './settings.js'
+import {Pace} from './quality.js'
 import {Gamepads} from './pads.js'
 import {arena} from './arena.js'
 import {loadMatch,tick} from './match.js'
@@ -55,6 +57,7 @@ function change(to){
   })
   $('teams').hidden=$('fill').hidden=true
   $('hud').hidden=!play
+  $('stats').hidden=true;frames=sampleTime=0
   $('crest').hidden=!menu
   $('loading').hidden=true
   $('local').hidden=!menu
@@ -74,6 +77,7 @@ function change(to){
   if(play)document.activeElement?.blur()
   if(menu && !sound.muted)sound.ctx?.resume()
   if(to==='paused')sound.ctx?.suspend()
+  pace.reset()
   previous=performance.now()
 }
 function lobby(){
@@ -127,7 +131,7 @@ function choose(index){
   modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===level)))
 }
 function play(){
-  if(help.open||!['menu','lobby','finished','paused'].includes(state))return
+  if(help.open||settings?.dialog.open||!['menu','lobby','finished','paused'].includes(state))return
   const local=state==='lobby'||game.local
   if(local&&(!pads.count||(game.local&&pads.missing(game.seats))))return
   sound.start()
@@ -167,12 +171,22 @@ $('music').onclick=()=>{next();sound.start()}
 $('sound').onclick=()=>sound.mute()
 $('repeat').onclick=toggleRepeat
 $('quit').onclick=()=>window.close()
-let pixelMode=0
-$('pixels').onclick=()=>{
-  pixelMode=(pixelMode+1)%4
-  $('pixels').textContent=['Auto','1080p','1440p','4K'][pixelMode]
-  model?.resolution(pixelMode)
+const pace=new Pace()
+let quality=preferences(),settings,frames=0,sampleTime=0
+function configure(values){
+  quality=values
+  model.configure(values)
+  sound.configure(values)
+  pace.reset()
+  frames=sampleTime=0
+  $('stats').hidden=true
 }
+function openSettings(pad=false){
+  if(help.open||!settings)return
+  pause()
+  settings.open(pad)
+}
+$('settings').onclick=()=>openSettings()
 full.onclick=toggleFull
 full.hidden=!document.fullscreenEnabled
 document.addEventListener('visibilitychange',()=>{
@@ -183,10 +197,11 @@ window.addEventListener('blur',pause)
 window.addEventListener('pagehide',pause)
 window.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
-  if(help.open||e.ctrlKey||e.metaKey||e.altKey||state==='loading')return
+  if(settings?.dialog.open||help.open||e.ctrlKey||e.metaKey||e.altKey||state==='loading')return
   if(e.code==='Tab')return
   if(e.repeat){if(state==='playing')e.preventDefault();return}
   padInput=false;touch(false)
+  if(e.code==='KeyG')return openSettings()
   if(e.code==='KeyF')return toggleFull()
   if(e.code==='KeyM')return sound.mute()
   if(e.code==='KeyN')return next()
@@ -257,7 +272,10 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>
 })
 window.addEventListener('gamepaddisconnected',e=>{
   pads.remove(e.gamepad.index)
-  if(game?.local&&pads.missing(game.seats))pause()
+  if(game?.local&&pads.missing(game.seats)){
+    pause()
+    if(state==='paused')roster()
+  }
 })
 function actions(p){
   return ((p.edge(2)||p.edge(7))?1:0)|(p.edge(0)?2:0)|(p.edge(5)?8:0)
@@ -271,6 +289,13 @@ function pad(){
     if(devices.some(p=>p.edge(0)||p.edge(1)))help.close()
     return
   }
+  if(settings.dialog.open){
+    // Keep the pause roster accurate if a controller goes away while
+    // another player is adjusting settings.
+    if(game.local||state==='lobby')roster()
+    return settings.pad(devices)
+  }
+  if(state!=='playing'&&devices.some(p=>p.edge(5)))return openSettings(true)
   if(state==='lobby'||game.local){
     if(state==='playing'){
       if(pads.seats.some(p=>p?.edge(9)))return pause()
@@ -385,7 +410,8 @@ function markers(p,b,i,wide,goal,arrow,locator,you){
 }
 let menuTime=0
 function frame(at){
-  const elapsed=Math.min(.15,Math.max(0,(at-previous)/1000));previous=at
+  const wallTime=Math.max(0,(at-previous)/1000);previous=at
+  const elapsed=Math.min(.15,wallTime)
   pad()
   if(state==='playing'){
     const [x,y]=input()
@@ -404,9 +430,22 @@ function frame(at){
       if(game.phase===3)break
     }
     sound.update(game)
-    model.draw(game,elapsed,snap);snap=false;hud()
+    if(quality.fps)sampleTime+=wallTime
+    const present=pace.advance(elapsed,quality.limit,snap||game.phase===3)
+    if(present||snap){
+      model.draw(game,present,snap);snap=false;hud()
+      if(quality.fps){
+        frames++
+        if(sampleTime>=.5){
+          const canvas=$('pool')
+          $('stats').textContent=Math.round(frames/sampleTime)+' FPS  ·  '+canvas.width+' × '+canvas.height
+          $('stats').hidden=false;frames=sampleTime=0
+        }
+      }
+    }
     if(game.phase===3){sound.say(game.blue>game.orange?9:10,true);change('finished')}
   }else if(state==='menu'||state==='lobby'){
+    if(settings.dialog.open||help.open)return requestAnimationFrame(frame)
     menuTime+=elapsed
     if(menuTime>1/32||snap){
       model.draw(game,menuTime,snap,true)
@@ -429,8 +468,9 @@ async function boot(){
   pool.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
   pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
-  ;[model,game]=await Promise.all([get('reef.bin').then(x=>arena(pool,x)),get('match.wasm?v=5').then(loadMatch)])
-  model.resolution(pixelMode)
+  ;[model,game]=await Promise.all([Promise.all([get('reef.bin'),get('detail.bin')]).then(args=>arena(pool,...args)),get('match.wasm?v=5').then(loadMatch)])
+  configure(quality)
+  settings=setupSettings(quality,configure)
   change('menu')
   frame(performance.now())
 }

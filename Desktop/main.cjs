@@ -4,6 +4,8 @@ const fs = require('node:fs/promises')
 
 const smoke = process.argv.includes('--test-arena')
 if (smoke) {
+  // Package checks must not overwrite the player's graphics or audio settings.
+  app.setPath('userData',require('node:fs').mkdtempSync(path.join(app.getPath('temp'),'otter-smoke-')))
   if(process.platform!=='darwin')app.commandLine.appendSwitch('use-angle','swiftshader')
   app.commandLine.appendSwitch('enable-unsafe-swiftshader')
   app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
@@ -59,6 +61,21 @@ async function launch(){
       const el=id=>document.getElementById(id)
       await wait(()=>document.body.dataset.state==='menu')
       await document.fonts.ready
+      const initial=el('pool').width
+      el('settings').click()
+      if(!el('options').open)throw Error('Missing settings menu')
+      el('presets').children[0].click()
+      el('apply').click()
+      const reduced=el('pool').width
+      if(reduced>=initial||reduced===0)throw Error('Render scale did not change')
+      el('settings').click()
+      el('reset').click()
+      el('cancel').click()
+      if(el('pool').width!==reduced)throw Error('Cancelled settings applied')
+      el('settings').click()
+      el('reset').click()
+      el('apply').click()
+      if(el('pool').width!==initial)throw Error('Render scale did not recover')
       el('go').click()
       await wait(()=>el('clock').textContent.startsWith('1:'))
       el('view').click()
@@ -85,6 +102,12 @@ async function launch(){
       await press(3,9)
       await press(0,3)
       if(el('panes').hidden||!el('panes').children[1].innerText.includes('WIDE'))throw Error('Split view failed')
+      await press(3,9)
+      await press(3,5)
+      if(!el('options').open)throw Error('Missing split settings')
+      await press(3,1)
+      if(el('options').open||document.body.dataset.state!=='paused')throw Error('Settings resumed local match')
+      await press(3,9)
       pads[3]=null
       await frame()
       if(document.body.dataset.state!=='paused'||!el('go').hidden)throw Error('Disconnect did not pause')
@@ -110,7 +133,7 @@ async function launch(){
       return solo
     })()`,true)
     if(result[0]!=='paused'||!result[2])throw Error('Unexpected match state '+result)
-    console.log('Verified offline kickoff, pause, one to four controllers, bot fill, camera switch and rejoin',result)
+    console.log('Verified offline settings, scale, reset, kickoff, pause, one to four controllers, bot fill, camera switch and rejoin',result)
     app.exit(0)
   }
 }

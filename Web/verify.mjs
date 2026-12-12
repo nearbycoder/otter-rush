@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {loadMatch,tick} from './match.js'
 import {Gamepads} from './pads.js'
@@ -112,3 +113,19 @@ console.log('Verified four-player input and independent views')
 for(let i=0;i<8;i++)assert(bytes('beat'+i+'.bin').readUInt32LE()>48000*18)
 assert(bytes('calls.bin').length>100000)
 assert(bytes('reef.bin').length>500000)
+// Fail the build if an art export leaves stale low-detail geometry.
+function geometry(name){
+  const blob=gunzipSync(bytes(name)),end=4+blob.readUInt32LE(0)
+  return [JSON.parse(blob.toString('utf8',4,end)),blob.subarray(end)]
+}
+const [models]=geometry('reef.bin')
+const [levels,detail]=geometry('detail.bin')
+assert(levels.length>0)
+let offset=0
+for(const [name,count] of levels){
+  const [,vertices,faces]=models.find(m=>m[0]===name)
+  assert(count>0&&count%3===0&&count<faces*3,name)
+  for(let j=0;j<count;j++,offset+=2)assert(detail.readUInt16LE(offset)<vertices,name)
+}
+assert.equal(offset,detail.length)
+console.log('Verified reduced geometry for',levels.length,'meshes')

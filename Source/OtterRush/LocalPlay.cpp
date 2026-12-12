@@ -168,6 +168,9 @@ void ARushController::LocalControls()
 {
     TArray<FPadPress> ButtonsDown=MoveTemp(Presses);
     if(Panel==EPanel::Title) {Act(5);return;}
+    if(Panel==EPanel::Paused && ButtonsDown.ContainsByPredicate([](const FPadPress& P){
+        return P.Key==EKeys::Gamepad_RightShoulder;
+    })) {OpenQuality();return;}
     const bool Lobby=Panel==EPanel::Lobby;
     const bool Playing=Panel==EPanel::Play;
     const bool Missing=Game.local && OpenSeat()>=0;

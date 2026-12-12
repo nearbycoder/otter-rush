@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Adaptive,renderSize} from './quality.js'
 import {materials,unpack} from './shading.js'
 const rad=Math.PI/180, tau=2*Math.PI, clamp=T.MathUtils.clamp
 const vector=(...args)=>new T.Vector3(...args)
@@ -39,6 +40,16 @@ function stands(renderer,models,world,uniforms){
       list.push(Math.floor(rand()*6)+(Math.cos(a)>0?6:0),a,.9+rand()*.22)
     }
   }
+  // Shuffle seat and variant together once. Every lower density still
+  // populates both halves of the stadium and all tiers.
+  const count=places.length/3
+  for(let i=count-1;i>0;i--){
+    const j=Math.floor(rand()*(i+1))
+    for(const data of [places,list])for(let k=0;k<3;k++){
+      const a=i*3+k,b=j*3+k
+      ;[data[a],data[b]]=[data[b],data[a]]
+    }
+  }
   const geom=new T.InstancedBufferGeometry()
   const quad=new T.PlaneGeometry(1,1)
   geom.setIndex(quad.index)
@@ -68,27 +79,45 @@ function stands(renderer,models,world,uniforms){
   }))
   fans.frustumCulled=false
   world.add(fans)
+  return percent=>{
+    geom.instanceCount=Math.round(count*percent/100)
+    fans.visible=geom.instanceCount>0
+  }
 }
 
 function particles(world){
-  const max=600,items=[]
+  const max=600,items=Array.from({length:max},()=>({}))
+  const confetti=[0xffd43a,0x49fef3,0xff6640,0xffffff],foam=[0x75deff,0xffffff,0x43fafa,0xc8f5ff]
+  let live=0,density=1
   const mesh=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),max)
   mesh.frustumCulled=false;mesh.count=0
   world.add(mesh)
   const dummy=new T.Object3D(),color=new T.Color()
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,color)
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
   function spray(x,y,z,n,power,party=false){
-    for(let i=0;i<n&&items.length<max;i++){
+    n=Math.round(n*density)
+    for(let i=0;i<n&&live<max*density;i++){
       const a=Math.random()*tau,r=power*Math.random(),up=power*(.3+Math.random())
-      items.push({x,y,z,vx:r*Math.sin(a),vy:r*Math.cos(a),vz:up,party,
-        life:party?1.8:.25+Math.random()*.34,size:(party?17:6)+Math.random()*8,
-        hue:(party?[0xffd43a,0x49fef3,0xff6640,0xffffff]:[0x75deff,0xffffff,0x43fafa,0xc8f5ff])[i%4]})
+      const p=items[live++]
+      p.x=x;p.y=y;p.z=z;p.vx=r*Math.sin(a);p.vy=r*Math.cos(a);p.vz=up;p.party=party
+      p.life=party?1.8:.25+Math.random()*.34;p.size=(party?17:6)+Math.random()*8
+      p.hue=(party?confetti:foam)[i%4]
     }
+  }
+  function upload(buffer,count){
+    buffer.clearUpdateRanges()
+    buffer.addUpdateRange(0,count*buffer.itemSize)
+    buffer.needsUpdate=true
   }
   function show(dt){
     let count=0
-    for(const p of items){
+    for(let i=0;i<live;i++){
+      const p=items[i]
       p.life-=dt
       if(p.life<=0)continue
+      items[i]=items[count]
       items[count]=p
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=dt*(p.party?640:990)
       const size=p.size*Math.min(p.life*6,1)
@@ -98,26 +127,45 @@ function particles(world){
       dummy.updateMatrix();mesh.setMatrixAt(count,dummy.matrix)
       mesh.setColorAt(count++,color.setHex(p.hue))
     }
-    mesh.count=items.length=count
-    mesh.instanceMatrix.needsUpdate=true
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    mesh.count=live=count
+    mesh.visible=count>0
+    if(count){
+      upload(mesh.instanceMatrix,count)
+      upload(mesh.instanceColor,count)
+    }
   }
-  return {spray,show,reset:()=>{mesh.count=items.length=0}}
+  function limit(percent){
+    density=percent/100
+    mesh.count=live=Math.min(live,Math.round(max*density))
+  }
+  return {spray,show,limit,reset:()=>{mesh.count=live=0}}
 }
 
-export async function arena(canvas,bytes) {
-  const models=await unpack(bytes)
+export async function arena(canvas,bytes,detail) {
+  const models=await unpack(bytes,detail)
   const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,alpha:false,powerPreference:'high-performance'})
   const scene=new T.Scene(), world=new T.Group()
   const cameras=Array.from({length:4},()=>new T.PerspectiveCamera(61,1,9,23000))
-  let active=1
+  let active=1,cssWidth=0,cssHeight=0
+  scene.matrixWorldAutoUpdate=false
   world.scale.y=-1
   scene.add(world)
   for(const camera of cameras)camera.up.set(0,0,1)
   const m=materials(),u=m.uniforms
   u.cheer={value:0}
+  const levels=[],actors=new Map()
+  let detailLevel=2
   const part=(name,material=m.skin,parent=world)=>{
     const mesh=new T.Mesh(models[name],material)
+    if(mesh.geometry.userData.low){
+      const actor=/^(Head|Paw|Otter|Foot|Starball)/.test(name)
+      const entry={mesh,high:mesh.geometry,low:mesh.geometry.userData.low}
+      if(actor){
+        const root=parent===world?mesh:parent
+        if(!actors.has(root))actors.set(root,{parts:[],far:new Uint8Array(4)})
+        actors.get(root).parts.push(entry)
+      }else levels.push(entry)
+    }
     parent.add(mesh);return mesh
   }
   part('Horizon',m.sky)
@@ -128,13 +176,46 @@ export async function arena(canvas,bytes) {
   floor.position.z=-660;floor.scale.set(2,2,1)
   const roof=part('Canopy',m.ribs),glass=part('Glass',m.shell)
   glass.renderOrder=1
+  // Batch visible sectors by material and team. Cull before batching so
+  // the back half of the stadium stays out of each player's vertex workload.
+  const sectors=new Map(),clip=new T.Frustum(),mirror=new T.Matrix4().makeScale(1,-1,1)
+  function sector(name,angle,xy,z){
+    const high=models[name]
+    if(!sectors.has(name)){
+      const mesh=new T.InstancedMesh(high,m.skin,16)
+      mesh.frustumCulled=false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      high.computeBoundingSphere()
+      levels.push({mesh,high,low:high.userData.low})
+      sectors.set(name,{mesh,parts:[]})
+      world.add(mesh)
+    }
+    const matrix=new T.Matrix4().makeRotationZ(angle).scale(vector(xy,xy,z))
+    const bounds=high.boundingSphere.clone().applyMatrix4(matrix).applyMatrix4(mirror)
+    sectors.get(name).parts.push({matrix,bounds})
+  }
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8,k=Math.cos(a)>.01?1:0
-    const seats=part('Tribune'+k)
-    seats.rotation.z=a;seats.scale.set(2.18,2.18,2.4)
-    if(i%8){
-      const rail=part('Rail'+k)
-      rail.rotation.z=a;rail.scale.set(2.09,2.09,1.6)
+    sector('Tribune'+k,a,2.18,2.4)
+    if(i%8)sector('Rail'+k,a,2.09,1.6)
+  }
+  function cull(camera){
+    camera.updateMatrixWorld()
+    clip.setFromProjectionMatrix(basis.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const batch of sectors.values()){
+      const {mesh,parts}=batch
+      let mask=0
+      for(let i=0;i<parts.length;i++)if(clip.intersectsSphere(parts[i].bounds))mask|=1<<i
+      if(mask===batch.mask)continue
+      batch.mask=mask
+      mesh.count=0
+      for(let i=0;i<parts.length;i++)if(mask&(1<<i))mesh.setMatrixAt(mesh.count++,parts[i].matrix)
+      mesh.visible=mesh.count>0
+      if(mesh.visible){
+        mesh.instanceMatrix.clearUpdateRanges()
+        mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
+        mesh.instanceMatrix.needsUpdate=true
+      }
     }
   }
   for(let k=0;k<2;k++){
@@ -143,7 +224,7 @@ export async function arena(canvas,bytes) {
     goal.scale.set(1.36,1.724,1.858)
     goal.renderOrder=2
   }
-  stands(renderer,models,world,u)
+  const audience=stands(renderer,models,world,u)
   const drops=particles(world),orb=part('Starball')
   orb.scale.setScalar(143/94)
   const swimmers=Array.from({length:4},(_,i)=>{
@@ -154,25 +235,40 @@ export async function arena(canvas,bytes) {
     feet.forEach((f,j)=>f.position.set(-76,j?27:-27,0))
     return {body,head,tail,feet,arms,yaw:0,phase:i,lean:0,rot:new T.Quaternion()}
   })
-  let frames=0,quality=1,mean=0,trail=0,time=0,mode=0
-  const limits=[3840*2160,1920*1080,2560*1440,3840*2160]
-  function resolution(value){
-    mode=value
-    quality=1;frames=mean=0
-    size()
+  const auto=new Adaptive()
+  let trail=0,time=0,mode=0,limit=0,maxScale=1
+  function configure(settings){
+    detailLevel=settings.detail
+    audience(settings.crowd)
+    drops.limit(settings.spray)
+    if(mode!==settings.resolution||maxScale!==settings.scale/100||limit!==settings.limit)auto.reset()
+    mode=settings.resolution;maxScale=settings.scale/100;limit=settings.limit
+    size(false)
+    if(time>0)renderViews()
   }
-  function size(){
+  function size(repaint=true){
     const w=canvas.clientWidth,h=canvas.clientHeight
-    const ratio=Math.min(devicePixelRatio,Math.sqrt(limits[mode]/(w*h)))*quality
-    const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
-    if(canvas.width===width&&canvas.height===height)return
-    renderer.setSize(width,height,false)
+    if(!w||!h)return
+    const [width,height]=renderSize(w,h,devicePixelRatio,mode,maxScale*100,auto.scale)
+    if(canvas.width===width&&canvas.height===height&&cssWidth===w&&cssHeight===h)return
+    cssWidth=w;cssHeight=h
+    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
+    layout()
     // Setting either drawing-buffer dimension clears the canvas. Repaint even
     // when paused or when a frame-limited menu will skip the next animation tick.
-    if(time>0){layout();renderViews()}
+    if(time>0&&repaint)renderViews()
   }
   size()
   new ResizeObserver(size).observe(canvas)
+  // A window can cross from a Retina display to a standard one without
+  // changing CSS dimensions, which leaves ResizeObserver silent.
+  function trackDensity(){
+    matchMedia('(resolution: '+devicePixelRatio+'dppx)').addEventListener('change',()=>{
+      size()
+      trackDensity()
+    },{once:true})
+  }
+  trackDensity()
   function event(name,x,y,z,actor){
     if(name==='goal'){
       drops.spray(x*.97,y,185,345,960,true)
@@ -184,6 +280,8 @@ export async function arena(canvas,bytes) {
       if(z<100)u.Blast.value.set(x,y,time)
     }
   }
+  const target=new T.Quaternion(),angles=new T.Euler(),basis=new T.Matrix4()
+  const up=vector(),dir=vector(),sideAxis=vector(),spin=vector()
   function pose(p,i,ball,dt,snap){
     const rig=swimmers[i],{body,tail,head,arms,feet}=rig
     const speed=clamp((p.ride?Math.abs(p.pace):Math.hypot(p.vx,p.vy))/1070,0,1)
@@ -195,22 +293,21 @@ export async function arena(canvas,bytes) {
     let pitch=clamp(p.vz*.024,-39,42)-speed*14+6*wobble
     if(p.down)pitch=-35+Math.min(p.depth*102,30)
     if(p.sinking)pitch=-61
-    const target=new T.Quaternion()
     body.position.set(p.x,p.y,p.z+4*wobble+4)
     if(p.ride){
-      const up=vector(-p.mx*p.up,-p.my*p.up,p.along)
-      const dir=vector(p.vx,p.vy,p.vz)
+      up.set(-p.mx*p.up,-p.my*p.up,p.along)
+      dir.set(p.vx,p.vy,p.vz)
       if(dir.lengthSq()<1)dir.set(p.mx*p.along,p.my*p.along,p.up)
-      const side=up.clone().cross(dir.normalize()).normalize()
-      target.setFromRotationMatrix(new T.Matrix4().makeBasis(side.clone().cross(up),side,up))
+      sideAxis.crossVectors(up,dir.normalize()).normalize()
+      target.setFromRotationMatrix(basis.makeBasis(dir.crossVectors(sideAxis,up),sideAxis,up))
       body.position.addScaledVector(up,39)
-    }else target.setFromEuler(new T.Euler(-speed*wobble*.17+rig.lean,-pitch*rad,rig.yaw,'ZYX'))
+    }else target.setFromEuler(angles.set(-speed*wobble*.17+rig.lean,-pitch*rad,rig.yaw,'ZYX'))
     rig.rot.slerp(target,snap?1:1-Math.exp(-dt*(p.ride?23:18)))
     body.quaternion.copy(rig.rot)
     const curl=p.flip?T.MathUtils.smoothstep(1-2*p.flip,0,1):0
     if(curl){
       body.rotateY(curl*tau)
-      body.position.add(vector(0,0,44).applyQuaternion(rig.rot)).sub(vector(0,0,44).applyQuaternion(body.quaternion))
+      body.position.add(dir.set(0,0,44).applyQuaternion(rig.rot)).sub(up.set(0,0,44).applyQuaternion(body.quaternion))
     }
     const squash=p.plunge*Math.sin(p.plunge*Math.PI)*.17
     body.scale.set(1+squash*.46,1+squash*.53,1-squash)
@@ -240,26 +337,18 @@ export async function arena(canvas,bytes) {
     game.players.forEach((p,i)=>pose(p,i,b,dt,snap))
     if(trail<=0)trail=.044
     orb.position.set(b.x,b.y,b.z)
-    const spin=vector(-b.vy,b.vx,0),a=spin.length()*dt/143
+    spin.set(-b.vy,b.vx,0)
+    const a=spin.length()*dt/143
     if(a>0 && game.phase===1)orb.rotateOnWorldAxis(spin.normalize(),a)
     u.tracks.value[4].set(b.x,b.y,b.z-103)
     drops.show(dt)
-    active=game.seats.length
+    if(active!==game.seats.length){active=game.seats.length;layout()}
     u.SplitPlay.value=+game.local
-    layout()
     game.seats.forEach((seat,i)=>align(game,cameras[i],seat,dt,snap,menu))
-    renderViews()
     // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
-    if(dt>0 && !snap && !menu && mode===0){
-      mean+=dt;frames++
-      if(frames===50){
-        const last=quality
-        if(mean>1.28)quality=Math.max(.5,quality-.125)
-        else if(mean<.89)quality=Math.min(1,quality+.0625)
-        if(last!==quality)size()
-        frames=mean=0
-      }
-    }
+    if(!snap&&!menu&&mode===0&&auto.step(dt,limit))size(false)
+    scene.updateMatrixWorld()
+    renderViews()
   }
   function align(game,camera,i,dt,snap,menu){
     const p=game.players[i]
@@ -294,8 +383,8 @@ export async function arena(canvas,bytes) {
       rect.y=active>2&&i<2?h>>1:0
       rect.width=half&&i%2===0?w>>1:w-rect.x
       rect.height=i>=2?h>>1:h-rect.y
-      rect.w=canvas.clientWidth/(half?2:1)
-      rect.h=canvas.clientHeight/(active>2?2:1)
+      rect.w=cssWidth/(half?2:1)
+      rect.h=cssHeight/(active>2?2:1)
       camera.aspect=rect.w/Math.max(1,rect.h)
     }
   }
@@ -307,19 +396,35 @@ export async function arena(canvas,bytes) {
       renderer.setViewport(x,y,width,height)
       if(active>1)renderer.setScissor(x,y,width,height)
       camera.updateProjectionMatrix()
+      cull(camera)
       const under=camera.position.z< -3
       pool.material=under?m.under:m.water
       pool.renderOrder=under?3:0
       floor.visible=camera.position.z<20
       glass.visible=roof.visible=!camera.userData.map
+      // Per-view projected size keeps near swimmers sharp even when a
+      // different split sees the same character on the far side of the pool.
+      const cutoff=height/(2*Math.tan(camera.fov*rad*.5))*(detailLevel===2?4:detailLevel===1?2:1)
+      for(const {mesh,high,low} of levels)mesh.geometry=detailLevel<2?low:high
+      for(const [root,{parts,far}] of actors){
+        // Keep attached limbs at the same level. A dead band prevents
+        // repeated switches as the camera bobs around the cutoff.
+        const distance=dir.setFromMatrixPosition(root.matrixWorld).distanceToSquared(camera.position)
+        const threshold=cutoff*(far[i] ? .93 : 1.07)
+        far[i]=+(distance>threshold*threshold)
+        for(const {mesh,high,low} of parts)mesh.geometry=far[i]?low:high
+      }
       renderer.render(scene,camera)
     }
   }
+  const screenPoint=vector()
   function project(x,y,z,i=0){
     const camera=cameras[i],{w,h}=camera.userData
-    const pt=vector(x,-y,z).project(camera)
+    const pt=screenPoint.set(x,-y,z)
+    const distance=pt.distanceTo(camera.position)
+    pt.project(camera)
     return {w,h,x:(pt.x+1)*.5*w,y:(1-pt.y)*.5*h,behind:pt.z>1,
-      radius:h*71.5/Math.tan(camera.fov*rad*.5)/vector(x,-y,z).distanceTo(camera.position)}
+      radius:h*71.5/Math.tan(camera.fov*rad*.5)/distance}
   }
-  return {draw,event,project,resolution}
+  return {draw,event,project,configure}
 }
