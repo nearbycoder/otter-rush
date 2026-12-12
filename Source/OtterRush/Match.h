@@ -40,7 +40,7 @@ struct Swimmer
     Vec p, v, face, locked;
     float height=0, rise=0, cooldown=0, dash=0, submerged=0, breach=0, hitDelay=0, jumpDelay=0;
     float guard=0,guardDelay=0,flip=0;
-    float surge=0, plunge=0, queueJump=0, queueDash=0;
+    float surge=0, plunge=0, queueJump=0, queueDash=0, queueBlock=0;
     bool sinking=false;
     bool down=false, diveLatch=false;
     Vec entry, meridian;

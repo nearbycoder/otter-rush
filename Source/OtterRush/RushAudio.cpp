@@ -27,7 +27,7 @@ void ARushController::NextSong()
 }
 void ARushController::Call(int Id,bool Priority)
 {
-    if(CleanFilm || !SoundReady || Muted || Id<0 || Id>=32) return;
+    if(CleanFilm || !SoundReady || Muted || !Quality.Values[FRushQuality::Voice] || Id<0 || Id>=32) return;
     if(!Priority && (Speech>=0 || Beat<NextSpeech)) return;
     Speech=Id; VoiceIndex=0;
     NextSpeech=Beat+Clips[8+Id].Num()+48000*(Priority?2:5);
@@ -58,7 +58,7 @@ void ARushController::Commentary()
 
 void ARushController::Sound(int Cue,float Gain,float Pan)
 {
-    if(Muted) return;
+    if(Muted || !Quality.Values[FRushQuality::Effects]) return;
     using enum Rush::Effect;
     auto Kind=Rush::Effect(Cue);
     if(Kind==Block || Kind==Power || Kind==Smash || Kind==Goal || Kind==Post)
@@ -86,7 +86,11 @@ void ARushController::SoundTick()
     if(!Filming && !Audio) return;
     int Samples=Filming?Rate/60:FMath::Clamp(Rate/12-Stream->GetAvailableAudioByteCount()/4,0,Rate/10);
     if(!Samples) return;
-    TArray<int16> Buffer; Buffer.Reserve(Samples*2);
+    auto& Buffer=MixBuffer;
+    Buffer.Reset(Samples*2);
+    const float EffectsGain=Quality.Fraction(FRushQuality::Effects);
+    const float VoiceGain=Quality.Fraction(FRushQuality::Voice);
+    const float MusicGain=Quality.Fraction(FRushQuality::Music)/32768.f;
     constexpr float Chord[]={329.63f,493.88f,587.33f,739.99f,659.25f,493.88f,440.f,392.f,
                              293.66f,440.f,587.33f,659.25f,739.99f,659.25f,493.88f,440.f};
 
@@ -184,7 +188,7 @@ void ARushController::SoundTick()
         Arena[1][ReflectionIndex]=Out+Side+EchoL*.31f;
         ReflectionIndex=(ReflectionIndex+1)%8192;
         float Broadcast=0;
-        const bool Speaking=Speech>=0 && Quality.Values[FRushQuality::Voice]>0;
+        const bool Speaking=Speech>=0 && VoiceGain>0;
         if(!Speaking) Speech=-1;
         Duck+=((Speaking?.25f:1.f)-Duck)*(Speaking?.0014f:.00012f);
         if(Speaking)
@@ -205,8 +209,8 @@ void ARushController::SoundTick()
             float Volume=Panel==EPanel::Play?.65f+Roar*.09f:.62f;
             float Wet=Out+(Channel?Side:-Side)+.23f*(Channel?EchoR:EchoL);
             Lowpass[Channel]+=.099f*(Wet-Lowpass[Channel]);
-            float Mix=FMath::Lerp(Wet,Lowpass[Channel],Depth*.96f)*Quality.Fraction(FRushQuality::Effects)+Broadcast*Quality.Fraction(FRushQuality::Voice);
-            Mix+=SongSample*(Quality.Fraction(FRushQuality::Music)*Duck*Volume*(1-ImpactDip)*(1-.41f*Depth)/32768);
+            float Mix=FMath::Lerp(Wet,Lowpass[Channel],Depth*.96f)*EffectsGain+Broadcast*VoiceGain;
+            Mix+=SongSample*(MusicGain*Duck*Volume*(1-ImpactDip)*(1-.41f*Depth));
             Buffer.Add(Muted?0:int16(FMath::Tanh(Mix*1.08f)*30500));
         }
         if(SoundReady && !Filming)

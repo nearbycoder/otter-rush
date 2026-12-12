@@ -92,6 +92,9 @@ int main()
     me.riding=false;
     camera.update(m,false,1.f/60);
     assert(camera.steer({-1,0},false,true).y>.99f);
+    assert(camera.steer({-.36f,0},false,true).y>.35f);
+    camera.steer({0,.35f},false,true);
+    assert(camera.exitStick.length()==0);
     camera.steer({},false,true);
     assert(camera.exitStick.length()==0);
     live();
@@ -172,6 +175,20 @@ int main()
         m.tick({}); peak=std::max(peak,m.ball.height);
     }
     assert(peak>645);
+    // Buffer a block at the last 90 ms of cooldown only.
+    for(float remaining:{.075f,.19f})
+    {
+        m.start(1,15,15);m.phase=Phase::Live;
+        std::array<Input,4> pads{};
+        for(int i=0;i<4;i++){m.players[i].guardDelay=remaining;pads[i].block=true;}
+        m.tickLocal(pads);
+        for(int j=0;j<27;j++) m.tickLocal({});
+        for(auto& player:m.players)
+        {
+            assert((player.guard>0)==(remaining<.09f));
+            assert(player.queueBlock==0);
+        }
+    }
     // This shot passes just outside passive body contact. The block must be timed.
     for(int mode=0;mode<3;mode++)
     {

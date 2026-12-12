@@ -7,7 +7,9 @@ export class Gamepads {
   get count(){return this.seats.filter(Boolean).length}
   missing(players){return players.some(i=>!this.seats[i])}
   compact(){
-    if(this.mask===5)return // Two players on opposite teams
+    const mask=this.mask
+    // Keep versus seats or already contiguous seats as they are.
+    if(mask===5||(mask&(mask+1))===0)return
     const joined=this.seats.filter(Boolean)
     this.seats.fill(null)
     joined.forEach((pad,i)=>this.seats[i]=pad)

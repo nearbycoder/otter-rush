@@ -66,10 +66,10 @@ void ARushController::BuildStage()
     ClearPool=Part(TEXT("Lagoon"));
     ClearPool->SetMaterial(0,Underwater);
     ClearPool->SetVisibility(false);
-    auto* Floor=Part(TEXT("Lagoon"));
-    Floor->SetMaterial(0,Water);
-    Floor->SetWorldLocation(FVector(0,0,-660));
-    Floor->SetWorldScale3D(FVector(2,2,1));
+    Bed=Part(TEXT("Lagoon"));
+    Bed->SetMaterial(0,Water);
+    Bed->SetWorldLocation(FVector(0,0,-660));
+    Bed->SetWorldScale3D(FVector(2,2,1));
     Part(TEXT("Horizon"))->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Sky.M_Sky")));
     Part(TEXT("Atoll"))->SetWorldScale3D(FVector(1.65,1.65,1.5));
     Part(TEXT("Coast"))->SetWorldScale3D(FVector(2.12,2.12,1));
@@ -189,7 +189,8 @@ void ARushController::Pose(float Dt)
     {
         auto& R=Otters[i];
         auto& A=Game.players[i];
-        R.Body->SetVisibility(!Poster || i==0 || i==2,true);
+        const bool Show=!Poster || i==0 || i==2;
+        if(R.Body->IsVisible()!=Show) R.Body->SetVisibility(Show,true);
         float Speed=FMath::Clamp((A.riding?FMath::Abs(A.pace):A.v.length())/1070,0.f,1.f);
         R.Stroke+=Dt*(2.1+Speed*10.8);
         float Wobble=FMath::Sin(R.Stroke+i),Kick=FMath::Cos(R.Stroke*1.34+i);
@@ -254,8 +255,10 @@ void ARushController::Pose(float Dt)
         R.Tail->SetRelativeRotation(FRotator(-7+10*Wobble+FMath::Sin(Curl*PI)*63,22*Wobble+R.Lean,0));
         R.FootL->SetRelativeRotation(FRotator(24*Kick,12+Speed*4,8));
         R.FootR->SetRelativeRotation(FRotator(-24*Kick,-12-Speed*4,-8));
-        Water->SetVectorParameterValue(FName(*FString::Printf(TEXT("Track%d"),i)),FLinearColor(Pos.X,Pos.Y,Pos.Z));
-        Water->SetVectorParameterValue(FName(*FString::Printf(TEXT("Flow%d"),i)),FLinearColor(A.v.x,A.v.y,A.plunge));
+        static const FName TrackNames[]={TEXT("Track0"),TEXT("Track1"),TEXT("Track2"),TEXT("Track3")};
+        Water->SetVectorParameterValue(TrackNames[i],FLinearColor(Pos.X,Pos.Y,Pos.Z));
+        static const FName FlowNames[]={TEXT("Flow0"),TEXT("Flow1"),TEXT("Flow2"),TEXT("Flow3")};
+        Water->SetVectorParameterValue(FlowNames[i],FLinearColor(A.v.x,A.v.y,A.plunge));
     }
     auto& B=Game.ball;
     FVector Pos=XYZ(B.p,B.height);
@@ -376,6 +379,15 @@ void ARushController::UpdateLens(float Dt)
         Rot.Roll=-8+12*T;Fov=81;
     }
     const bool Submerged=Loc.Z< -3;
+    // Keep the floor off the opaque surface view and preserve all
+    // geometry for the separate cinematic cameras.
+    HiddenPrimitiveComponents.Reset();
+    if(!Filming && Loc.Z>=20) HiddenPrimitiveComponents.Add(Bed);
+    if(!Filming && !Poster && Wide && Game.phase!=Rush::Phase::Goal)
+    {
+        HiddenPrimitiveComponents.Add(Roof);
+        HiddenPrimitiveComponents.Add(Glass);
+    }
     UMaterialInstanceDynamic* Skin=Submerged?Underwater.Get():Water.Get();
     if(Pool->GetMaterial(0)!=Skin) Pool->SetMaterial(0,Skin);
     if(Submerged) Underwater->SetScalarParameterValue(TEXT("Seconds"),Age);
@@ -537,6 +549,11 @@ void ARushController::Receive(const Rush::Event& E)
         }
         if(E.kind==Post) Call(6);
     }
+    if((E.kind==Block || E.kind==Smash || E.kind==Power) && E.actor>=0 && E.actor<4 && Game.human(E.actor))
+    {
+        Highlight[E.actor]=.92f;
+        HighlightKind[E.actor]=E.kind;
+    }
     switch(E.kind)
     {
         case Goal:
@@ -549,7 +566,6 @@ void ARushController::Receive(const Rush::Event& E)
             }
             break;
         case Block: case Smash:
-            if(E.actor==0){Highlight=1.06f;IsSave=E.kind==Block;}
             if(Filming) UE_LOG(LogTemp,Display,TEXT("Film move | frame %d | %s by %d"),MovieFrame(),E.kind==Block?TEXT("Block"):TEXT("Smash"),E.actor);
             Splash(P,695,42);Flash=.22f;Shake=8;
             for(int J=0;J<24;J++)
@@ -600,7 +616,7 @@ void ARushController::StartRound()
     Thirty=Ten=RideCalled=false;Speech=-1;NextSpeech=0;
     Intro=(InputTest || Game.local)?0:1.53f; View={};
     WaterBlast=FVector(10000,0,-1);
-    Particles.Reset(); Highlight=0; Shake=0; Flash=0; Bank=0;
+    Particles.Reset(); Highlight={}; Shake=0; Flash=0; Bank=0;
     Change(EPanel::Play); Snap=true;
     Sound(int(Rush::Effect::Count));
 }
@@ -815,7 +831,7 @@ void ARushController::PlayerTick(float DeltaSeconds)
     {
         Age+=Dt;
         Shake=FMath::Max(0.f,Shake-42*Dt);
-        Highlight=FMath::Max(0.f,Highlight-Dt);
+        for(float& Remaining:Highlight) Remaining=FMath::Max(0.f,Remaining-Dt);
         Flash=FMath::Max(0.f,Flash-1.4f*Dt);
         if(Panel==EPanel::Play && !(Filming && TestFrame<180))
         {
@@ -824,15 +840,15 @@ void ARushController::PlayerTick(float DeltaSeconds)
             while(Bank>=Rush::Step)
             {
                 Bank-=Rush::Step;
-                auto Last=Game.phase;
+                const bool Consume=Game.phase!=Rush::Phase::Ready || Game.timer>.12f;
                 if(Game.local)
                 {
                     Game.tickLocal(Commands);
-                    if(Last==Rush::Phase::Live)
+                    if(Consume)
                         for(auto& Move:Commands) Move.jump=Move.burst=Move.block=false;
                 }
                 else Game.tick(Latched,Demo);
-                if(Last==Rush::Phase::Live) { Latched.jump=false;Latched.burst=false;Latched.block=false; }
+                if(Consume) { Latched.jump=false;Latched.burst=false;Latched.block=false; }
                 for(int i=0;i<Game.count;i++) Receive(Game.events[i]);
                 if(Game.phase==Rush::Phase::Finished) {Change(EPanel::Results);Call(Game.score[0]>Game.score[1]?9:10,true);break;}
             }

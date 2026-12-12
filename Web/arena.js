@@ -21,14 +21,21 @@ function stands(renderer,models,world,uniforms){
   })
   const fan=new T.Mesh(models.Fan0,mat)
   stage.add(fan)
-  renderer.setRenderTarget(atlas)
-  renderer.autoClear=false;renderer.setClearColor(0,0);renderer.clear()
-  for(let i=0;i<12;i++){
-    fan.geometry=models['Fan'+i]
-    renderer.setViewport(i%4*128,Math.floor(i/4)*128,128,128)
-    renderer.render(stage,cam)
+  function bake(){
+    renderer.setScissorTest(false)
+    renderer.setRenderTarget(atlas)
+    renderer.autoClear=false;renderer.setClearColor(0,0);renderer.clear()
+    for(let i=0;i<12;i++){
+      fan.geometry=models['Fan'+i]
+      renderer.setViewport(i%4*128,Math.floor(i/4)*128,128,128)
+      renderer.render(stage,cam)
+    }
+    renderer.setRenderTarget(null);renderer.autoClear=true;renderer.setClearColor(0x082556,1);mat.dispose()
   }
-  renderer.setRenderTarget(null);renderer.autoClear=true;renderer.setClearColor(0x082556,1);mat.dispose()
+  bake()
+  // GPU render targets have no CPU copy. Rebuild the audience atlas
+  // after Three has re-created its GL resources.
+  renderer.domElement.addEventListener('webglcontextrestored',bake)
   const places=[],list=[]
   let seed=913
   const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
@@ -164,16 +171,24 @@ export async function arena(canvas,bytes,detail) {
         const root=parent===world?mesh:parent
         if(!actors.has(root))actors.set(root,{parts:[],far:new Uint8Array(4)})
         actors.get(root).parts.push(entry)
+      }else if(/^(Horizon|Atoll|Coast)$/.test(name)){
+        // Background silhouettes are always well beyond the playable dome.
+        // Keep full detail when the viewport can resolve it.
+        levels.push({...entry,background:true})
       }else levels.push(entry)
     }
     parent.add(mesh);return mesh
   }
-  part('Horizon',m.sky)
+  // Fill only background pixels after nearer opaque geometry has depth.
+  part('Horizon',m.sky).renderOrder=10
   part('Atoll').scale.set(1.65,1.65,1.5)
   part('Coast').scale.set(2.12,2.12,1)
   const pool=part('Lagoon',m.water)
-  const floor=part('Lagoon',m.water)
-  floor.position.z=-660;floor.scale.set(2,2,1)
+  // Caustics are procedural. The deep floor has no displacement and
+  // reaches uniform fog before its edge, so two triangles cover it.
+  const floor=new T.Mesh(new T.PlaneGeometry(14000,14000),m.water)
+  world.add(floor)
+  floor.position.z=-660
   const roof=part('Canopy',m.ribs),glass=part('Glass',m.shell)
   glass.renderOrder=1
   // Batch visible sectors by material and team. Cull before batching so
@@ -186,8 +201,7 @@ export async function arena(canvas,bytes,detail) {
       mesh.frustumCulled=false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       high.computeBoundingSphere()
-      if(high.userData.low)levels.push({mesh,high,low:high.userData.low})
-      sectors.set(name,{mesh,parts:[]})
+      sectors.set(name,{mesh,high,low:high.userData.low,parts:[],far:new Uint8Array(4)})
       world.add(mesh)
     }
     const matrix=new T.Matrix4().makeRotationZ(angle).scale(vector(xy,xy,z))
@@ -199,13 +213,23 @@ export async function arena(canvas,bytes,detail) {
     sector('Tribune'+k,a,2.18,2.4)
     if(i%8)sector('Rail'+k,a,2.09,1.6)
   }
-  function cull(camera){
+  function cull(camera,view,projection){
     camera.updateMatrixWorld()
     clip.setFromProjectionMatrix(basis.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(const batch of sectors.values()){
-      const {mesh,parts}=batch
-      let mask=0
-      for(let i=0;i<parts.length;i++)if(clip.intersectsSphere(parts[i].bounds))mask|=1<<i
+      const {mesh,parts,high,low,far}=batch
+      let mask=0,nearest=Infinity
+      for(let i=0;i<parts.length;i++){
+        const {bounds}=parts[i]
+        if(!clip.intersectsSphere(bounds))continue
+        mask|=1<<i
+        nearest=Math.min(nearest,bounds.center.distanceTo(camera.position)-bounds.radius)
+      }
+      // Change all connected tiers together. Near banks keep the full LED
+      // hardware and the far side uses the border-locked index buffer.
+      const threshold=projection*3.4*(far[view] ? .91 : 1.09)
+      far[view]=+(nearest>threshold)
+      mesh.geometry=low&&(detailLevel<2||far[view])?low:high
       if(mask===batch.mask)continue
       batch.mask=mask
       mesh.count=0
@@ -235,6 +259,9 @@ export async function arena(canvas,bytes,detail) {
     feet.forEach((f,j)=>f.position.set(-76,j?27:-27,0))
     return {body,head,tail,feet,arms,yaw:0,phase:i,lean:0,rot:new T.Quaternion()}
   })
+  // Stadium, floor, sectors and crowd never move. Particle positions are
+  // instance data. Only the five actor hierarchies change world transforms.
+  scene.updateMatrixWorld(true)
   const auto=new Adaptive()
   let trail=0,time=0,mode=0,limit=0,maxScale=1
   function configure(settings){
@@ -347,7 +374,8 @@ export async function arena(canvas,bytes,detail) {
     game.seats.forEach((seat,i)=>align(game,cameras[i],seat,dt,snap,menu))
     // Reduce fill cost on slower GPUs. Keep the HUD at native resolution.
     if(!snap&&!menu&&mode===0&&auto.step(dt,limit))size(false)
-    scene.updateMatrixWorld()
+    orb.updateMatrixWorld()
+    for(const rig of swimmers)rig.body.updateMatrixWorld()
     renderViews()
   }
   function align(game,camera,i,dt,snap,menu){
@@ -389,6 +417,7 @@ export async function arena(canvas,bytes,detail) {
     }
   }
   function renderViews(){
+    if(renderer.getContext().isContextLost())return
     renderer.setScissorTest(active>1)
     for(let i=0;i<active;i++){
       const camera=cameras[i]
@@ -396,16 +425,17 @@ export async function arena(canvas,bytes,detail) {
       renderer.setViewport(x,y,width,height)
       if(active>1)renderer.setScissor(x,y,width,height)
       camera.updateProjectionMatrix()
-      cull(camera)
+      const projection=height/(2*Math.tan(camera.fov*rad*.5))
+      cull(camera,i,projection)
       const under=camera.position.z< -3
       pool.material=under?m.under:m.water
-      pool.renderOrder=under?3:0
+      pool.renderOrder=under?3:1
       floor.visible=camera.position.z<20
       glass.visible=roof.visible=!camera.userData.map
       // Per-view projected size keeps near swimmers sharp even when a
       // different split sees the same character on the far side of the pool.
-      const cutoff=height/(2*Math.tan(camera.fov*rad*.5))*(detailLevel===2?4:detailLevel===1?2:1)
-      for(const {mesh,high,low} of levels)mesh.geometry=detailLevel<2?low:high
+      const cutoff=projection*(detailLevel===2?4:detailLevel===1?2:1)
+      for(const {mesh,high,low,background} of levels)mesh.geometry=detailLevel<2||(background&&projection<900)?low:high
       for(const [root,{parts,far}] of actors){
         // Keep attached limbs at the same level. A dead band prevents
         // repeated switches as the camera bobs around the cutoff.
@@ -420,11 +450,17 @@ export async function arena(canvas,bytes,detail) {
   const screenPoint=vector()
   function project(x,y,z,i=0){
     const camera=cameras[i],{w,h}=camera.userData
-    const pt=screenPoint.set(x,-y,z)
-    const distance=pt.distanceTo(camera.position)
-    pt.project(camera)
-    return {w,h,x:(pt.x+1)*.5*w,y:(1-pt.y)*.5*h,behind:pt.z>1,
-      radius:h*71.5/Math.tan(camera.fov*rad*.5)/distance}
+    const pt=screenPoint.set(x,-y,z).applyMatrix4(camera.matrixWorldInverse)
+    // Perspective size depends on depth along the optical axis. Use a
+    // positive divisor even behind the camera so edge arrows never flip.
+    const depth=-pt.z
+    const scale=.5*h*camera.projectionMatrix.elements[5]/Math.max(camera.near,Math.abs(depth))
+    return {w,h,x:w*.5+pt.x*scale,y:h*.5-pt.y*scale,behind:depth<camera.near,radius:143*scale}
   }
-  return {draw,event,project,configure}
+  // The floor supplies the opaque water material. Include the transparent
+  // underside too so the first dive never compiles a new shader mid-play.
+  pool.material=m.under
+  await renderer.compileAsync(scene,cameras[0])
+  pool.material=m.water
+  return {draw,event,project,configure,repaint:renderViews}
 }

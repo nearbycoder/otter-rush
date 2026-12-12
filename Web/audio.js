@@ -5,6 +5,12 @@ export class Sound {
     this.speechAt=0;this.loops=0;this.change=0
   }
   configure(values){
+    if(this.ctx&&!values.voiceMix&&this.voice){
+      this.voice.stop();this.voice=null;this.speechAt=0
+      const t=this.ctx.currentTime
+      this.music.gain.cancelScheduledValues(t)
+      this.music.gain.setTargetAtTime(.78,t,.05)
+    }
     this.mix=values
     if(this.ctx)for(const [key,bus] of Object.entries(this.buses)){
       bus.gain.setTargetAtTime(values[key]/100,this.ctx.currentTime,.015)
@@ -42,9 +48,13 @@ export class Sound {
   }
   async loadSong(){
     if(!this.ctx)return
+    this.pending?.abort()
+    clearTimeout(this.retry)
+    const request=this.pending=new AbortController()
     const key=++this.change
     try{
-      const data=await this.get('beat'+this.song+'.bin')
+      const data=await this.get('beat'+this.song+'.bin',{signal:request.signal})
+      if(key!==this.change)return
       const seconds=new DataView(data).getUint32(0,true)/48000
       const buffer=await this.ctx.decodeAudioData(data.slice(4))
       if(key!==this.change)return
@@ -55,13 +65,21 @@ export class Sound {
       const gain=this.ctx.createGain()
       gain.gain.setValueAtTime(0,t).linearRampToValueAtTime(1,t+.28)
       node.connect(gain).connect(this.music)
+      node.onended=()=>{node.disconnect();gain.disconnect()}
       node.start(t,node.loopStart)
       if(this.songNode){
         this.songGain.gain.setTargetAtTime(0,t,.08)
         this.songNode.stop(t+.35)
       }
       this.songNode=node;this.songGain=gain;this.nextAt=t+seconds*2
-    }catch(e){console.warn('Music unavailable',e)}
+    }catch(e){
+      if(key!==this.change)return
+      // Keep the previous loop audible while a temporary outage clears.
+      console.warn('Music unavailable',e)
+      this.retry=setTimeout(()=>this.loadSong(),3000)
+    }finally{
+      if(this.pending===request)this.pending=null
+    }
   }
   next(){
     this.song=(this.song+1)%tracks.length;this.nextAt=Infinity;this.refresh();this.loadSong()
@@ -88,7 +106,7 @@ export class Sound {
     this.music.gain.setTargetAtTime(.78,t+duration,.12)
   }
   sfx(f,end,level,duration,noisy=false){
-    if(!this.ctx||this.muted)return
+    if(!this.ctx||this.muted||!this.mix.effectsMix)return
     const c=this.ctx,t=c.currentTime
     const env=c.createGain()
     let src

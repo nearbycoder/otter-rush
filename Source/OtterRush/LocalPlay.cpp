@@ -121,15 +121,24 @@ void ARushController::CreateViews()
 }
 void ARushController::AssignViews()
 {
+    // A bot taking over P1 can move another swimmer to the main viewport.
+    // Preserve camera state by swimmer, independent of viewport order.
+    std::array<Rush::ChaseView,4> Lenses{};
+    std::array<bool,4> Overhead{};
+    if(Game.local) for(auto& Player:Views)
+    {
+        Lenses[Player->LocalSeat]=Player->View;
+        Overhead[Player->LocalSeat]=Player->Wide;
+    }
     int Index=0;
     for(int i=0;i<4;i++)
     {
         if(Devices[i]<0) continue;
         auto& Player=Views[Index++];
         Player->LocalSeat=i;
-        Player->Wide=false;
-        Player->View={};
-        Player->Snap=true;
+        Player->Wide=Overhead[i];
+        Player->View=Lenses[i];
+        Player->Snap=!Game.local;
     }
     while(Views.Num()>Index)
     {
@@ -267,7 +276,7 @@ void ARushController::LocalLenses(float Dt)
         auto& Lens=Player->View;
         Lens.update(Game,Player->Wide,Dt,Player->Snap,Player->LocalSeat);
         Player->Snap=false;
-        const FVector Eye(Lens.pos.x,Lens.pos.y,Lens.z+FMath::Sin(Age*84)*Shake);
+        const FVector Eye(Lens.pos.x,Lens.pos.y,Lens.z+FMath::Sin(Age*84)*Shake*Quality.Fraction(FRushQuality::Motion));
         Player->RigCamera->SetActorLocationAndRotation(Eye,FRotator(Lens.pitch,Lens.yaw,Lens.roll));
         const float Aspect=(Width/Height)*(Views.Num()==2?.5f:Views.Num()==3 && Player==Views.Last()?2.f:1.f);
         const float Extra=FMath::Max(1.f,Aspect/(16.f/9.f));
@@ -278,6 +287,7 @@ void ARushController::LocalLenses(float Dt)
         auto& Hidden=Player->HiddenPrimitiveComponents;
         Hidden.Reset();
         Hidden.Add(Eye.Z< -3?Pool:ClearPool);
+        if(Eye.Z>=20) Hidden.Add(Bed);
         if(Player->Wide && Game.phase!=Rush::Phase::Goal)
         {
             Hidden.Add(Roof);

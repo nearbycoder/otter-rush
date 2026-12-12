@@ -68,3 +68,31 @@ export function renderSize(w,h,dpr,mode,scale,adaptive=1){
   const ratio=Math.min(dpr,Math.sqrt(limits[mode]/(w*h)))*Math.max(.5,adaptive*scale/100)
   return [Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio))]
 }
+
+// Measure intervals between frames actually presented, including skipped
+// callbacks under a cap. Update twice per second over the latest 120 frames.
+export class FrameStats {
+  constructor(){
+    this.history=new Float32Array(120)
+    this.sorted=new Float32Array(this.history.length)
+    this.reset()
+  }
+  reset(){this.last=null;this.elapsed=this.count=this.index=this.frames=0}
+  present(at){
+    const last=this.last
+    this.last=at
+    if(last===null||at<=last)return
+    const ms=at-last
+    this.history[this.index]=ms
+    this.index=(this.index+1)%this.history.length
+    this.count=Math.min(this.count+1,this.history.length)
+    this.elapsed+=ms;this.frames++
+    if(this.elapsed<500)return
+    const fps=Math.round(1000*this.frames/this.elapsed)
+    this.frames=this.elapsed=0
+    this.sorted.set(this.history)
+    this.sorted.fill(Infinity,this.count)
+    this.sorted.sort()
+    return {fps,p95:this.sorted[Math.ceil(this.count*.95)-1]}
+  }
+}

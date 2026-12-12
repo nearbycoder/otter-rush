@@ -7,9 +7,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
   <title>Play Otter Rush — Glasswater Cup</title>
   <link rel="icon" href="../images/crest.svg">
-  <link rel="stylesheet" href="game.css?v=6">
+  <link rel="stylesheet" href="game.css?v=7">
   <link rel="preload" as="font" href="../fonts/display.woff2" type="font/woff2" crossorigin>
-  <script defer src="rush.js?v=7"></script>
+  <script defer src="rush.js?v=8"></script>
 </head>
 <body data-state="loading">
   <canvas id="pool" aria-label="Otter Rush aquatic soccer arena"></canvas>
@@ -18,6 +18,7 @@
     <template id="pane">
       <div class="pane">
         <div class="badge"></div>
+        <div class="impact" hidden></div>
         <div class="charge"><span><b>Dash</b><i></i></span><span>Block<i></i></span></div>
         <div class="arrow" hidden></div><div class="locator" hidden></div><div class="you" hidden></div>
       </div>
@@ -25,6 +26,7 @@
     <div id="score"><span>Tide <b id="blue">0</b></span><time id="clock">2:00</time><span><b id="orange">0</b> Coral</span></div>
     <div id="message"><strong></strong><span></span></div>
     <div id="arrow"></div><div id="locator"></div><div id="you">YOU</div>
+    <div id="impact" class="impact" hidden></div>
     <div id="banner" role="status"></div>
     <div id="meters">
       <div><b id="dashLabel">Dash</b><i id="dash"></i></div>
@@ -92,6 +94,7 @@
     <p><b>Dome ride</b> Swim into a curved side and hold your direction across the roof. Jump or dive to launch off early.</p>
     <button class="primary" id="back">Got it</button>
   </dialog>
+  <div id="recovery" hidden role="status">Restoring graphics…</div>
   <div id="stats" hidden></div>
   <dialog id="options" aria-labelledby="settingsTitle">
     <header><h2 id="settingsTitle">Settings</h2><span id="buffer"></span></header>

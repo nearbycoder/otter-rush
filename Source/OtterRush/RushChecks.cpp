@@ -351,7 +351,15 @@ void ARushController::RunLocalTest()
             Test(!Wide && Views[1]->Wide && !Views[2]->Wide && !Views[3]->Wide,TEXT("individual overhead camera"));break;
         case 107:
             Test(Game.players[2].down && Views[2]->View.z<0 && View.z>0,TEXT("underwater and surface cameras"));
+            Test(HiddenPrimitiveComponents.Contains(Bed) && !Views[2]->HiddenPrimitiveComponents.Contains(Bed),
+                TEXT("only submerged cameras draw the pool bed"));
+            Test(Views[1]->HiddenPrimitiveComponents.Contains(Roof) && !HiddenPrimitiveComponents.Contains(Roof),
+                TEXT("only overhead cameras hide the roof"));
             Shot(TEXT("LocalDive"));break;
+        case 109:
+            Receive({Rush::Effect::Block,Game.ball.p,Game.ball.height,2});
+            Test(Highlight[2]>0 && Highlight[0]==0 && HighlightKind[2]==Rush::Effect::Block,
+                TEXT("player three block feedback stays in their view"));break;
         case 113:
             TestTime=Game.clock;Unplug(1);Tap(5,Join);Tap(6,Menu);break;
         case 120:
@@ -412,10 +420,12 @@ void ARushController::RunLocalTest()
         case 267:
             Test(Game.players[2].height>80 && Game.players[1].v.length()>100 && Game.players[3].v.length()>100,TEXT("P2 controls Coral with a bot on each team"));
             Shot(TEXT("BotsDuel"));break;
+        case 269: Tap(5,EKeys::Gamepad_FaceButton_Top);break;
         case 273: TestTime=Game.clock;Unplug(3);break;
         case 278: Test(OpenSeat()==0 && Game.clock==TestTime,TEXT("only missing humans block resume"));Tap(5,EKeys::Gamepad_FaceButton_Left);break;
         case 284:
             Test(Views.Num()==1 && Game.humanMask==4 && LocalSeat==2 && Game.clock<TestTime,TEXT("bot takes over disconnected P1 without restarting"));
+            Test(Wide,TEXT("survivor keeps overhead camera after bot takeover"));
             Tap(5,Menu);break;
         case 288: Tap(5,Back);break;
         case 292: Tap(5,EKeys::Gamepad_FaceButton_Left);break;

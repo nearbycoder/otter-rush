@@ -1,5 +1,5 @@
 import {preferences,setupSettings} from './settings.js'
-import {Pace} from './quality.js'
+import {Pace,FrameStats} from './quality.js'
 import {Gamepads} from './pads.js'
 import {arena} from './arena.js'
 import {loadMatch,tick} from './match.js'
@@ -9,23 +9,25 @@ const $=id=>document.getElementById(id)
 const body=document.body, help=document.querySelector('dialog')
 const modes=[...$('difficulty').children],buttons=[...$('touch').querySelectorAll('button')]
 const full=$('full'),desktop=location.protocol==='otter:'
-const get=async path=>{
-  const res=await fetch(path)
+const get=async (path,options)=>{
+  const res=await fetch(path,options)
   if(!res.ok)throw Error(path+' '+res.status)
   return res.arrayBuffer()
 }
 const message=$('message'),clock=$('clock'),banner=$('banner')
 const keys=new Set(),pointers=new Map()
-let game,model,state='loading',bank=0,previous=0,snap=true,padInput=false,level=1
+let game,model,graphicsLost=false,state='loading',bank=0,previous=0,snap=true,padInput=false,level=1
 let held=0,taps=0,stick=null,axis=[0,0],padAxis=[0,0],solo=null,padDive=false,alert='',ttl=0
 const pads=new Gamepads()
+const highlights=Array.from({length:4},()=>({name:'',until:0}))
+const hits={block:'Block!',power:'Power shot!',smash:'Air smash!'}
 const panes=pads.seats.map((_,i)=>{
   const pane=$('pane').content.firstElementChild.cloneNode(true)
   const find=selector=>pane.querySelector(selector)
   const badge=find('.badge'),you=find('.you')
   you.textContent='P'+(i+1)
   $('panes').append(pane)
-  return {pane,badge,you,arrow:find('.arrow'),locator:find('.locator'),dashLabel:find('b'),
+  return {pane,badge,you,impact:find('.impact'),arrow:find('.arrow'),locator:find('.locator'),dashLabel:find('b'),
     dash:find('span:first-child i'),block:find('span:last-child i')}
 })
 const sound=new Sound(get,refresh)
@@ -40,7 +42,9 @@ function clear(){
   $('stick').removeAttribute('style');$('stick').firstElementChild.removeAttribute('style')
   buttons.forEach(el=>el.classList.remove('held'))
 }
+let rosterMask=-1
 function change(to){
+  rosterMask=-1
   state=to;body.dataset.state=to;clear()
   const menu=to==='menu',play=to==='playing',done=to==='finished',lobby=to==='lobby'
   if(menu){
@@ -57,7 +61,7 @@ function change(to){
   })
   $('teams').hidden=$('fill').hidden=true
   $('hud').hidden=!play
-  $('stats').hidden=true;frames=sampleTime=0
+  $('stats').hidden=true;stats.reset()
   $('crest').hidden=!menu
   $('loading').hidden=true
   $('local').hidden=!menu
@@ -84,6 +88,11 @@ function lobby(){
   if(state==='menu'&&!help.open){sound.start();change('lobby')}
 }
 function roster(){
+  // Roster labels reflect occupied seats, not device IDs. Invalidate on
+  // state changes so scores and prompts are refreshed even with the same pads.
+  const mask=pads.mask
+  if(rosterMask===mask)return
+  rosterMask=mask
   const joining=state==='lobby',count=pads.count
   const missing=game.local&&pads.missing(game.seats)
   $('roster').hidden=!joining&&!missing
@@ -131,13 +140,14 @@ function choose(index){
   modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===level)))
 }
 function play(){
-  if(help.open||settings?.dialog.open||!['menu','lobby','finished','paused'].includes(state))return
+  if(graphicsLost||help.open||settings?.dialog.open||!['menu','lobby','finished','paused'].includes(state))return
   const local=state==='lobby'||game.local
   if(local&&(!pads.count||(game.local&&pads.missing(game.seats))))return
   sound.start()
   if(state!=='paused'){
     game.start(level,crypto.getRandomValues(new Uint32Array(1))[0],local?pads.mask:0)
     bank=ttl=0;snap=true
+    for(const cue of highlights)cue.until=0
     sound.event(game,'count',-1)
   }
   change('playing')
@@ -171,14 +181,14 @@ $('music').onclick=()=>{next();sound.start()}
 $('sound').onclick=()=>sound.mute()
 $('repeat').onclick=toggleRepeat
 $('quit').onclick=()=>window.close()
-const pace=new Pace()
-let quality=preferences(),settings,frames=0,sampleTime=0
+const pace=new Pace(),stats=new FrameStats()
+let quality=preferences(),settings
 function configure(values){
   quality=values
   model.configure(values)
   sound.configure(values)
   pace.reset()
-  frames=sampleTime=0
+  stats.reset()
   $('stats').hidden=true
 }
 function openSettings(pad=false){
@@ -197,7 +207,7 @@ window.addEventListener('blur',pause)
 window.addEventListener('pagehide',pause)
 window.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
-  if(settings?.dialog.open||help.open||e.ctrlKey||e.metaKey||e.altKey||state==='loading')return
+  if(graphicsLost||settings?.dialog.open||help.open||e.ctrlKey||e.metaKey||e.altKey||state==='loading')return
   if(e.code==='Tab')return
   if(e.repeat){if(state==='playing')e.preventDefault();return}
   padInput=false;touch(false)
@@ -354,10 +364,31 @@ function input(){
 }
 function effect(name,x,y,z,i){
   sound.event(game,name,i);model.event(name,x,y,z,i)
-  if(!game.local && i===0 && (name==='block'||name==='smash'))tell(name==='block'?'Block!':'Air smash!')
+  if(hits[name]&&game.seats.includes(i)){
+    const cue=highlights[i]
+    cue.name=name;cue.until=game.age+.92
+  }
+}
+function showHit(el,seat){
+  const cue=highlights[seat]
+  const show=game.phase===1&&cue.until>game.age
+  if(el.hidden===show)el.hidden=!show
+  if(show){
+    label(el,hits[cue.name])
+    if(el.dataset.hit!==cue.name)el.dataset.hit=cue.name
+  }
+  return show
 }
 function put(el,x,y){el.style.left=x+'px';el.style.top=y+'px'}
 function label(el,text){if(el.textContent!==text)el.textContent=text}
+function charge(p,heading,meter){
+  const bonus=p.surge>0&&!p.dash
+  const name=p.down?(p.depth>=.38?'Release':'Hold dive'):bonus?'Surge':'Dash'
+  const fill=p.down?Math.min(1,p.depth/.38):bonus?1:Math.max(0,1-p.cool/1.16)
+  label(heading,name)
+  meter.classList.toggle('surge',p.down||bonus)
+  meter.style.transform='scaleX('+fill+')'
+}
 function hud(){
   const p=game.me,b=game.ball,time=Math.ceil(game.clock)
   $('hud').classList.toggle('wide',game.wide)
@@ -368,20 +399,21 @@ function hud(){
   label(message.lastElementChild,ready?game.ot?'Sudden death':game.local?'Attack the opposite color':'Attack the orange net':'')
   if(game.local){
     game.seats.forEach((seat,i)=>{
-      const p=game.players[seat],pane=panes[i],bonus=p.surge>0&&!p.dash
+      const p=game.players[seat],pane=panes[i]
+      showHit(pane.impact,seat)
       label(pane.badge,'P'+(i+1)+' · '+(seat<2?'Tide':'Coral')+(p.wide?' / Wide':p.down?' / Dive':p.ride?' / Ride':''))
-      label(pane.dashLabel,bonus?'Surge':'Dash')
-      pane.dash.style.transform='scaleX('+(bonus?1:Math.max(0,1-p.cool/1.16))+')'
+      charge(p,pane.dashLabel,pane.dash)
       pane.block.style.transform='scaleX('+Math.max(0,1-p.blockCool/1.45)+')'
       markers(p,b,i,p.wide,goal,pane.arrow,pane.locator,pane.you)
     })
     return
   }
   const bonus=p.surge>0&&!p.dash
-  label(banner,goal||ready?'':ttl>0?alert:p.ride?'Dome ride   •   '+(p.z/100).toFixed(1)+' m   •   Jump off':p.down?'Release dive to launch':bonus?'Surge ready':'')
+  const hit=showHit($('impact'),0)
+  label(banner,hit||goal||ready?'':ttl>0?alert:p.ride?'Dome ride   •   '+(p.z/100).toFixed(1)+' m   •   Jump off':p.down?(p.depth<.38?'Hold dive for Surge':'Release dive • Surge ready'):bonus?'Surge ready':'')
+  banner.classList.toggle('primed',!!p.down&&p.depth>=.38)
   label($('view'),game.wide?'Chase':'Wide')
-  label($('dashLabel'),bonus?'Surge':'Dash')
-  $('dash').style.transform='scaleX('+(bonus?1:Math.max(0,1-p.cool/1.16))+')'
+  charge(p,$('dashLabel'),$('dash'))
   $('block').style.transform='scaleX('+Math.max(0,1-p.blockCool/1.45)+')'
   buttons[0].classList.toggle('wait',!!p.cool&&!bonus)
   buttons[3].classList.toggle('wait',!!p.blockCool)
@@ -389,58 +421,62 @@ function hud(){
   label($('mapping'),game.age>11?'':padInput?'Left stick  Swim     X  Dash     A  Jump     B  Dive     RB  Block':'WASD  Swim      Shift  Dash      Space  Jump      E  Dive      Q  Block')
   markers(p,b,0,game.wide,goal,$('arrow'),$('locator'),$('you'))
 }
+function hide(el,value){if(el.hidden!==value)el.hidden=value}
 function markers(p,b,i,wide,goal,arrow,locator,you){
-  const pad=game.local?35:90
+  if(goal){hide(arrow,true);hide(locator,true);hide(you,true);return}
   const {x,y,radius,behind,w,h}=model.project(b.x,b.y,b.z,i)
-  const off=behind||x<20||x>w-20||y<26||y>h-26||(!game.local&&y<75&&Math.abs(w/2-x)<190)
-  arrow.hidden=!off||goal
-  locator.hidden=off||goal||!p.down||wide
+  const pad=Math.min(h*.3,game.local?42:90)
+  const off=behind||x<20||x>w-20||y<26||y>h-26||(!game.local&&!wide&&y<75&&Math.abs(w/2-x)<190)
+  hide(arrow,!off)
+  hide(locator,off||!p.down||wide)
   if(off){
-    const a=Math.atan2(y-h/2,x-w/2)+(behind?Math.PI:0)
-    const d=Math.min((w/2-43)/Math.abs(Math.cos(a)),(h/2-48)/Math.abs(Math.sin(a)))
-    put(arrow,w/2+Math.cos(a)*d,Math.max(pad,h/2+Math.sin(a)*d))
-    arrow.style.transform='translate(-50%,-50%) rotate('+a+'rad)'
-  }else if(p.down){
+    const angle=Math.atan2(y-h/2,x-w/2)
+    const dx=Math.cos(angle),dy=Math.sin(angle)
+    const d=Math.min(Math.max(0,w/2-36)/Math.max(.001,Math.abs(dx)),Math.max(0,h/2-42)/Math.max(.001,Math.abs(dy)))
+    put(arrow,w/2+dx*d,Math.max(pad,h/2+dy*d))
+    arrow.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
+  }else if(p.down&&!wide){
     put(locator,x,y)
     locator.style.width=locator.style.height=2*Math.min(145,Math.max(18,radius+7))+'px'
   }
+  if(!wide&&!p.ride){hide(you,true);return}
   const user=model.project(p.x,p.y,p.z+190,i)
-  you.hidden=goal||(!wide&&!p.ride)||user.behind||user.y<pad||(Math.abs(user.x-x)<48&&Math.abs(user.y-y)<64)
-  put(you,user.x,user.y)
+  hide(you,user.behind||user.y<pad||user.y>h||user.x<20||user.x>w-20||(Math.abs(user.x-x)<48&&Math.abs(user.y-y)<64))
+  if(!you.hidden)put(you,user.x,user.y)
 }
 let menuTime=0
 function frame(at){
   const wallTime=Math.max(0,(at-previous)/1000);previous=at
   const elapsed=Math.min(.15,wallTime)
+  if(graphicsLost)return requestAnimationFrame(frame)
   pad()
   if(state==='playing'){
     const [x,y]=input()
     const actions=held|(keys.has('KeyE')||padDive||[...pointers.values()].includes(4)?4:0)
     bank+=elapsed;ttl-=elapsed
     while(bank>=tick){
-      const live=game.phase===1
+      // Preserve a last-moment kickoff tap, never an old input from a
+      // goal celebration or the start of the countdown.
+      const consume=game.phase!==0||game.timer>.12
       if(game.local){
         game.stepLocal(pads.seats,effect)
-        if(live)for(const i of game.seats)pads.seats[i].taps=0
+        if(consume)for(const i of game.seats)pads.seats[i].taps=0
       }else{
         game.step(x,y,taps|actions,effect)
-        if(live)taps=0
+        if(consume)taps=0
       }
       bank-=tick
       if(game.phase===3)break
     }
     sound.update(game)
-    if(quality.fps)sampleTime+=wallTime
     const present=pace.advance(elapsed,quality.limit,snap||game.phase===3)
     if(present||snap){
       model.draw(game,present,snap);snap=false;hud()
-      if(quality.fps){
-        frames++
-        if(sampleTime>=.5){
-          const canvas=$('pool')
-          $('stats').textContent=Math.round(frames/sampleTime)+' FPS  ·  '+canvas.width+' × '+canvas.height
-          $('stats').hidden=false;frames=sampleTime=0
-        }
+      const sample=quality.fps&&stats.present(at)
+      if(sample){
+        const canvas=$('pool')
+        $('stats').textContent=sample.fps+' FPS  ·  '+sample.p95.toFixed(1)+' ms p95  ·  '+canvas.width+' × '+canvas.height
+        $('stats').hidden=false
       }
     }
     if(game.phase===3){sound.say(game.blue>game.orange?9:10,true);change('finished')}
@@ -465,10 +501,19 @@ function error(e){
 }
 async function boot(){
   const pool=$('pool')
-  pool.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
-  pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
-  ;[model,game]=await Promise.all([Promise.all([get('reef.bin'),get('detail.bin?v=2')]).then(args=>arena(pool,...args)),get('match.wasm?v=5').then(loadMatch)])
+  ;[model,game]=await Promise.all([Promise.all([get('reef.bin'),get('detail.bin?v=2')]).then(args=>arena(pool,...args)),get('match.wasm?v=6').then(loadMatch)])
+  pool.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();graphicsLost=true;pause()
+    $('recovery').hidden=false
+    $('screen').inert=$('tools').inert=true
+  })
+  pool.addEventListener('webglcontextrestored',()=>{
+    model.repaint()
+    previous=performance.now();pace.reset();graphicsLost=false
+    $('screen').inert=$('tools').inert=false
+    $('recovery').hidden=true
+  })
   configure(quality)
   settings=setupSettings(quality,configure)
   change('menu')

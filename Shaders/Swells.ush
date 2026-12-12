@@ -1,3 +1,4 @@
+if(SurfacePt.z< -400.) return float3(0.,0.,0.);
 float2 q=SurfacePt.xy*.009;
 float t=ClockTime;
 float2 u=q+float2(sin(q.y*1.94+t*1.55+cos(q.x*.87-t)),cos(q.x*1.4-t*1.08+sin(q.y*1.61+t)))*.29;

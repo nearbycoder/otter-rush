@@ -203,7 +203,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
 #padHelp{display:none;margin:8px 0 0;text-align:center;min-height:0}
 .pad #padHelp{display:block}
 #stats,#saveWarning{position:absolute;bottom:var(--base);left:50%;transform:translateX(-50%);background:#001333e6;color:var(--mint);padding:5px 10px;border-radius:12px;pointer-events:none;font-size:14px;font-variant-numeric:tabular-nums}
-#stats{bottom:5px;font-size:clamp(11px,1vw,24px);white-space:nowrap}
+#stats{bottom:max(5px,env(safe-area-inset-bottom));font-size:clamp(9px,3vw,clamp(11px,1vw,24px));white-space:nowrap}
 @media(max-width:520px),(max-height:650px){
   #options{padding:14px;font-size:14px}
   #options h2{font-size:30px}
@@ -223,3 +223,18 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
   #options footer{margin-top:6px}
   #presets{gap:4px}
 }
+#recovery{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#001739e8;font:var(--race);color:var(--mint);font-size:clamp(24px,4vw,70px)}
+
+.split #impact{display:none}
+.impact{position:absolute;left:50%;bottom:16%;transform:translateX(-50%) skew(-8deg);isolation:isolate;background:linear-gradient(#fff46b,#ffb91e);border:2px solid #fff1a2;border-radius:.45em;padding:.3em 1.15em;color:var(--deep);text-shadow:none;box-shadow:0 .19em #b4570a,0 .29em #031437;font:var(--race);font-size:1.57em;line-height:1.08;text-transform:uppercase;white-space:nowrap;animation:strike .19s ease-out}
+.impact[data-hit=block]{background:linear-gradient(#a1fff4,#21ead4);border-color:#cefff7;box-shadow:0 .19em #147fb8,0 .29em #031437}
+.impact[data-hit=smash]{background:linear-gradient(#ff7038,#ce1d48);border-color:#ffc786;color:white;text-shadow:0 .09em #952440}
+.impact:before,.impact:after{content:"";position:absolute;top:22%;width:.8em;height:44%;background:repeating-linear-gradient(90deg,var(--yellow) 0 25%,transparent 26% 44%);transform:skew(-17deg)}
+.impact:before{right:105%}.impact:after{left:105%}
+.pane .impact{font-size:1.17em;bottom:auto;top:1em}
+#panes:is([data-count="1"],[data-count="2"]) .impact{top:4em}
+@media(max-width:820px){.pane .impact{top:3.45em;font-size:1em;padding:.25em .65em}}
+@keyframes strike{from{opacity:0;transform:translate(-50%,35%) scale(.78) skew(-8deg)}65%{transform:translate(-50%,-6%) scale(1.08) skew(-8deg)}}
+
+#banner.primed{background:#042b50;border-color:var(--mint);color:var(--mint);box-shadow:0 3px 16px #06376366}
+#meters #dash.surge,.charge i.surge{background:linear-gradient(90deg,#60e6ff,#fff8ae);box-shadow:0 0 .45em #62edff}

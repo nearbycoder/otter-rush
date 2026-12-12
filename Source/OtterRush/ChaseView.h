@@ -21,7 +21,10 @@ struct ChaseView
     }
     Vec steer(Vec input,bool wide,bool live) {
         stick=input.limit(1);
-        if(stick.dot(exitStick)<.78f || !live) exitStick={};
+        // On landing, preserve direction at partial stick deflection too.
+        // Releasing or deliberately turning the stick hands control back.
+        if(!live || stick.dot(stick)<.015f || (exitStick.dot(exitStick)>.5f &&
+            stick.dot(exitStick)<.78f*stick.length())) exitStick={};
         Vec forward=axis(onGlass || exitStick.length()>.5f ? wallYaw : (wide?0:yaw));
         return forward*stick.x+forward.right()*stick.y;
     }
@@ -91,7 +94,8 @@ struct ChaseView
         }
         float base=std::atan2(focusZ-z,(focus-pos).length())*180/Pi;
         pitch=base+offset+1.5f*dive;
-        roll=(map || goal || p.riding)?0:std::clamp(diff*.02f,-1.4f,1.4f)*(1-glass);
+        const float bank=std::clamp(diff*.02f,-1.4f,1.4f)*(1-glass);
+        roll=(map || goal || p.riding)?0:lerp(roll,bank,ease(9));
         fov=88+(map || goal?0:zoom+std::min(9.f,angleUp*.36f)+glass*6+dive*4);
     }
 };

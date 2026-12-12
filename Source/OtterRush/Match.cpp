@@ -180,7 +180,8 @@ void Match::swim(int i,Input cmd)
     decay(a.cooldown); decay(a.dash); decay(a.breach); decay(a.jumpDelay); decay(a.hitDelay);
     decay(a.freeFall); decay(a.guard); decay(a.guardDelay); decay(a.flip);
     decay(a.surge); decay(a.plunge); decay(a.queueJump); decay(a.queueDash);
-    if(a.riding) {ride(i,cmd);return;}
+    decay(a.queueBlock);
+    if(a.riding) {a.queueBlock=0;ride(i,cmd);return;}
     // Buffer a tap just before touchdown or recharge, once per input edge.
     if(cmd.jump) a.queueJump=.115f;
     if(cmd.burst) a.queueDash=.115f;
@@ -188,9 +189,13 @@ void Match::swim(int i,Input cmd)
     cmd.burst=a.queueDash>0;
     Vec stick=cmd.move.limit(1);
     if(stick.length()>.12f) a.face=stick.unit();
-    if(cmd.block && a.guardDelay<=0 && !a.down && a.flip<=0)
+    // Accept slightly early human blocks at the recharge boundary. Never
+    // queue a surprise block through a dive, flip, ride or seat change.
+    if(a.down || a.flip>0 || !human(i)) a.queueBlock=0;
+    else if(cmd.block && a.guardDelay<=.09f) a.queueBlock=.10f;
+    if((cmd.block || a.queueBlock>0) && a.guardDelay<=0 && !a.down && a.flip<=0)
     {
-        a.guard=.41f;a.guardDelay=1.45f;a.dash=0;
+        a.queueBlock=0; a.guard=.41f;a.guardDelay=1.45f;a.dash=0;
         a.face=(ball.p-a.p).unit();
     }
     if(a.guard>0)

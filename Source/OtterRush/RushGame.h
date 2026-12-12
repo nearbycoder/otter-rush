@@ -82,8 +82,9 @@ public:
     float FrameRate=0;
     int Song=5;
     bool Repeat=false, CleanShot=false;
-    float ConfirmTime=0,Highlight=0;
-    bool IsSave=false;
+    float ConfirmTime=0;
+    std::array<float,4> Highlight{};
+    std::array<Rush::Effect,4> HighlightKind{};
     int MovieFrame() const { return Filming ? TestFrame-60 : -1; }
     bool Riding() const { return Game.players[0].riding; }
     bool Touch=false, Pad=false, Wide=false, Muted=false;
@@ -162,7 +163,7 @@ private:
     FVector2D LastMouse=FVector2D(-100,-100);
     Rush::ChaseView View;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Underwater;
-    UStaticMeshComponent *Pool=nullptr,*ClearPool=nullptr,*Glass=nullptr;
+    UStaticMeshComponent *Pool=nullptr,*Bed=nullptr,*ClearPool=nullptr,*Glass=nullptr;
     FVector WaterBlast=FVector(10000,0,-1);
     Rush::Input Latched{};
     EPanel BeforeGuide=EPanel::Title;
@@ -183,6 +184,7 @@ private:
     void Call(int Id,bool Priority=false);
     void Commentary();
     TArray<int16> Clips[40];
+    TArray<int16> MixBuffer;
     int MusicIndex=0,Loops=0,Speech=-1,VoiceIndex=0,Transition=0,FadingSong=0,FadingIndex=0;
     bool SoundReady=false,Ten=false,Thirty=false,RideCalled=false;
     int64 NextSpeech=0;

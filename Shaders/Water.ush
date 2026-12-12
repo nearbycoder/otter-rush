@@ -1,6 +1,31 @@
 // Directional wave interference. The same analytic swells displace the Blender surface.
 float2 p=Pt.xy;
 float t=Seconds,l=length(p);
+float3 tracks[5]={Track0.rgb,Track1.rgb,Track2.rgb,Track3.rgb,Track4.rgb};
+// A separate, cheaper light model for the pool bed. Fade tiny tiles
+// before they alias and keep the stripes aligned with the playing field.
+if(Pt.z< -400)
+{
+    float depth=length(Pt-Cam);
+    float fade=1.-smoothstep(820.,3800.,depth);
+    float2 uv=p*.008;
+    float2 glass=float2(sin(uv.x+uv.y*.67+t*.79),cos(uv.y-uv.x*.46-t*.53));
+    float2 bend=uv+glass*.23;
+    float lattice=min(abs(frac(uv.x)-.5),abs(frac(uv.y)-.5));
+    float band=abs(sin(bend.x*3.7+t*.57)+cos(bend.y*3.62-t*.53)+.24*sin(bend.y*5.+t*.74));
+    float glint=pow(saturate(1.-band),6.);
+    float shafts=.5+.5*sin(p.x*.004+p.y*.002+glass.y*.6+t*.33);
+    float3 sea=float3(.003,.059,.125)+float3(.002,.022,.036)*glass.x;
+    sea+=float3(.005,.061,.076)*shafts*shafts;
+    sea+=float3(.014,.154,.164)*glint;
+    sea*=.8+.2*smoothstep(.005,.019,lattice);
+    float marking=min(abs(l-626.),max(abs(p.x),626.-l));
+    sea+=float3(.018,.106,.146)*(1.-smoothstep(6.,15.,marking));
+    [unroll] for(int i=0;i<5;i++)
+        sea*=.44+.56*smoothstep(50.,180.,length(p-tracks[i].xy));
+    float3 mist=lerp(float3(.001,.051,.113),float3(.005,.167,.247),smoothstep(-.46,-.04,-Eye.z));
+    return lerp(mist,sea,fade);
+}
 // Stop subpixel ripples from sparkling at grazing angles and in the high camera.
 float footprint=clamp(length(fwidth(p)),.1,70.);
 float fineGain=1-smoothstep(1.8,11.,footprint);
@@ -20,34 +45,7 @@ froth=lerp(.5,froth,fineGain);
 float wave=a*.55+b*.46;
 float2 grad=warp*.066+float2(a,b)*.067+chop*.025+fine*.009;
 grad*=1-.34*smoothstep(1050,4100,length(Cam-Pt));
-float3 tracks[5]={Track0.rgb,Track1.rgb,Track2.rgb,Track3.rgb,Track4.rgb};
 float3 flow[4]={Flow0.rgb,Flow1.rgb,Flow2.rgb,Flow3.rgb};
-// The second instance of the pool forms the tiled bottom. From underneath,
-// caustic bands on the wave surface show where the ball and swimmers are.
-if(Pt.z< -400 || Cam.z< -3)
-{
-    float depth=length(Pt-Cam);
-    float2 uv=p*.008+warp*.097;
-    float lattice=min(abs(frac(uv.x)-.5),abs(frac(uv.y)-.5));
-    float glow=pow(saturate(1-abs(sin(u.x*3.7+t*.57)+cos(u.y*3.62-t*.53)+wave*.32)),6);
-    float3 sea=float3(.002,.13,.205);
-    float rays=sin(p.x*.009+p.y*.013+wave*.25+t*.43)*.5+.5;
-    if(Pt.z< -400)
-    {
-        sea*=.86+.25*a+.48*glow-.33*(1-smoothstep(.012,.032,lattice));
-        sea+=float3(.01,.2,.29)*glow;
-        [unroll] for(int i=0;i<5;i++)
-            sea*=.39+.61*smoothstep(55,186,length(p-tracks[i].xy));
-    }
-    else
-    {
-        sea+=float3(.025,.29,.38)*(.75+wave*.57+glow);
-        sea+=float3(.44,.92,1.07)*pow(saturate(.82+.18*b),18);
-        sea=lerp(sea,float3(.56,.87,.55),1-smoothstep(96,163,length(p-Track4.xy)));
-    }
-    sea+=float3(.007,.075,.084)*rays*rays;
-    return lerp(sea,float3(.005,.167,.247),smoothstep(300,2160,depth));
-}
 float3 blue=float3(.006,.198,1.57),orange=float3(1.89,.133,.018);
 float3 side=lerp(blue,orange,smoothstep(-530,530,p.x));
 float shadow=0,foam=0,halo=0,coralHalo=0,orb=0;
@@ -58,25 +56,33 @@ float shadow=0,foam=0,halo=0,coralHalo=0,orb=0;
     float contact=1-smoothstep(39,151,abs(z));
     float body=k==4?122:86;
     shadow=max(shadow,(1-smoothstep(28,body*1.65+abs(z)*.21,r))*(.11+contact*.8));
-    float pulse=sin((r-t*164)*.107+.53*b);
-    grad+=d/max(r,.01)*.21*pulse*(1-smoothstep(63,256,r))*contact;
-    float s=abs(r-body-a*5-b*7-chop.x*5);
-    foam=max(foam,contact*(1-smoothstep(1.5,14,s))*(.65+.3*chop.y));
-    foam+=.26*pow(saturate(pulse),12)*(1-smoothstep(body,body+138,r))*contact;
-    if(k<4)
+    // Splash ripples vanish by 260 cm. Shadows, wake tails and the ball
+    // locator have independent reach and must remain outside this branch.
+    if(r<265. && contact>0.)
+    {
+        float pulse=sin((r-t*164)*.107+.53*b);
+        grad+=d/max(r,.01)*.21*pulse*(1-smoothstep(63,256,r))*contact;
+        float s=abs(r-body-a*5-b*7-chop.x*5);
+        foam=max(foam,contact*(1-smoothstep(1.5,14,s))*(.65+.3*chop.y));
+        foam+=.26*pow(saturate(pulse),12)*(1-smoothstep(body,body+138,r))*contact;
+    }
+    if(k<4 && contact>0.)
     {
         // A widening turbulent wake follows the horizontal velocity of each swimmer.
         float speed=length(flow[k].xy);
         float2 axis=flow[k].xy/max(speed,.01);
         float behind=-dot(d,axis);
-        float across=abs(dot(d,float2(-axis.y,axis.x))+wave*13);
-        float phase=saturate(behind/max(110.,speed*.58));
-        float wake=smoothstep(29,106,behind)*(1-phase)*smoothstep(72,830,speed)*contact;
-        wake*=.21+.82*froth+.43*saturate(sin(behind*.082+t*9+b*5));
-        float ridge=abs(across-54-behind*.22-b*15);
-        foam+=wake*(.72+.15*chop.y+.26*b)*(1-smoothstep(0,40+phase*25,ridge));
-        foam+=wake*saturate(.47+.29*chop.x+.32*b)*(1-smoothstep(40,127,across));
-        grad+=wake*chop*.16;
+        if(behind>29. && behind<max(110.,speed*.58) && speed>72.)
+        {
+            float across=abs(dot(d,float2(-axis.y,axis.x))+wave*13);
+            float phase=saturate(behind/max(110.,speed*.58));
+            float wake=smoothstep(29,106,behind)*(1-phase)*smoothstep(72,830,speed)*contact;
+            wake*=.21+.82*froth+.43*saturate(sin(behind*.082+t*9+b*5));
+            float ridge=abs(across-54-behind*.22-b*15);
+            foam+=wake*(.72+.15*chop.y+.26*b)*(1-smoothstep(0,40+phase*25,ridge));
+            foam+=wake*saturate(.47+.29*chop.x+.32*b)*(1-smoothstep(40,127,across));
+            grad+=wake*chop*.16;
+        }
     }
     if(k<4 && z<275 && (k==0 || SplitPlay>.5))
     {
@@ -135,6 +141,9 @@ reflection+=float3(.41,.67,.86)*pow(saturate(dot(ray,normalize(float3(.59,-.59,.
 [unroll] for(int k=0;k<5;k++)
 {
     float3 o=float3(tracks[k].xy-p,tracks[k].z+(k==4?113:75));
+    // Beyond this sphere the reflected volume cannot intersect the ray
+    // within its 1580 cm fade distance, even for the larger ball.
+    if(dot(o,o)>2530000.) continue;
     float along=dot(o,ray);
     float spec=(1.-smoothstep(48.,k==4?148.:101.,length(o-ray*along)))*step(0.,along)*(1-smoothstep(330,1580,along));
     reflection=lerp(reflection,k==4?float3(1,.64,.14):(k<2?blue:orange)*.48,spec*.72);

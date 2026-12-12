@@ -236,8 +236,8 @@ struct FOverlay
         for(int i=0;i<2;i++)
         {
             float A=149+i*192;
-            float Ready=FMath::Clamp(i?1-P.guardDelay/1.45f:Bonus?1.f:1-P.cooldown/Rush::Recharge,0.f,1.f);
-            Text(i?TEXT("BLOCK"):Bonus?TEXT("SURGE"):TEXT("DASH"),A,H-83,28,White,true);
+            float Ready=FMath::Clamp(i?1-P.guardDelay/1.45f:P.down?P.submerged/.38f:Bonus?1.f:1-P.cooldown/Rush::Recharge,0.f,1.f);
+            Text(i?TEXT("BLOCK"):P.down?(P.submerged>=.38f?TEXT("RELEASE"):TEXT("HOLD DIVE")):Bonus?TEXT("SURGE"):TEXT("DASH"),A,H-83,28,White,true);
             Plate(A,H-49,149,10,5,Ink,Ink);
             if(Ready>.01) Plate(A-74*(1-Ready),H-49,148*Ready,10,5,i?Mint:Lemon,i?Mint:Lemon);
         }
@@ -387,13 +387,16 @@ struct FOverlay
         auto& M=PC.Game;
         bool InCorner=Wide && !M.local && M.phase!=Rush::Phase::Goal;
         MatchClock(InCorner?309:X,InCorner&&PC.Touch?175:70);
-        if(PC.Highlight>0 && M.phase==Rush::Phase::Live)
+        if(PC.Highlight[Seat]>0 && M.phase==Rush::Phase::Live)
         {
-            float V=H-178+FMath::Square(FMath::Max(0.f,PC.Highlight-.83f))*770;
+            const auto Kind=PC.HighlightKind[Seat];
+            const bool Save=Kind==Rush::Effect::Block,Power=Kind==Rush::Effect::Power;
+            const float T=FMath::Max(0.f,PC.Highlight[Seat]-.74f);
+            const float V=153+T*T*695*PC.Quality.Fraction(FRushQuality::Motion);
             Plate(X,V+3,345,68,34,Deep,Deep,.18);
-            Plate(X,V,341,63,31,PC.IsSave?Mint:Lemon,PC.IsSave?Sea:Fire,.18);
-            Text(PC.IsSave?TEXT("BLOCK!"):TEXT("AIR SMASH!"),X,V-3,39,White,true,2.5,Deep);
-            for(int I:{-1,1}) Spark(X+I*142,V-6,16,White);
+            Plate(X,V,341,63,31,Save?Mint:Lemon,Save?Sea:Power?Paint(0xffb21a):Fire,.18);
+            Text(Save?TEXT("BLOCK!"):Power?TEXT("POWER SHOT!"):TEXT("AIR SMASH!"),X,V-3,34,Power?Deep:White,true,Power?0:2.5,Deep);
+            for(int I:{-1,1}) Spark(X+I*146,V-6,13,White);
         }
         if(M.phase==Rush::Phase::Ready)
         {
@@ -425,8 +428,14 @@ struct FOverlay
         auto& A=PC.Game.players[0];
         bool Bonus=A.surge>0 && A.dash<=0;
         bool Charged=A.cooldown<=0 || Bonus;
-        float Ready=Bonus?1.f:FMath::Clamp(1-A.cooldown/Rush::Recharge,0.f,1.f);
-        if(A.riding && PC.Highlight<=0)
+        float Ready=A.down?FMath::Min(1.f,A.submerged/.38f):Bonus?1.f:FMath::Clamp(1-A.cooldown/Rush::Recharge,0.f,1.f);
+        if(PC.Touch && A.down)
+        {
+            Plate(X,H-112,374,59,28,Ink,Deep,.12);
+            Text(Ready>=1?TEXT("RELEASE FOR SURGE"):TEXT("HOLD DIVE FOR SURGE"),X,H-120,22,Ready>=1?Mint:White,true);
+            Tab(X-144+144*Ready,H-94,288*Ready,5,Mint);
+        }
+        if(A.riding && PC.Highlight[0]<=0)
         {
             Plate(X,H-141,427,62,29,Ink,Deep,.12);
             Text(FString::Printf(TEXT("DOME RIDE     %.1f m     /     JUMP OFF"),A.height*.01f),X,H-150,21,Mint,true);
@@ -474,7 +483,7 @@ struct FOverlay
             Dot(85,V,42,Deep);Ring(85,V,40,3,Charged?Lemon:Sea);
             Plate(85,V,70,70,35,Charged?Paint(0xfffb6a):Paint(0x2064b5),Charged?Paint(0xff9e0b):Ink);
             Icon(7,85,V,23,Charged?Deep:Mint);
-            Text(A.down?TEXT("RELEASE DIVE"):Bonus?TEXT("SURGE"):TEXT("DASH"),197,V-14,20,White,true);
+            Text(A.down?(Ready>=1?TEXT("RELEASE FOR SURGE"):TEXT("HOLD DIVE")):Bonus?TEXT("SURGE"):TEXT("DASH"),A.down?234:197,V-14,A.down?17:20,White,true);
             if(!A.down) Text(Charged?TEXT("READY"):FString::Printf(TEXT("%.1fs"),A.cooldown),298,V-14,16,Charged?Lemon:Mint,true);
             for(int I=0;I<10;I++)
             {

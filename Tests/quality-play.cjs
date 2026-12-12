@@ -82,7 +82,7 @@ module.exports=async({mode,p,assert,state,tap,start,frame,bench})=>{
     await start(4);assert.deepEqual(await size(),[3840,2160])
     await p.evaluate(()=>{for(const pad of pads)pad.buttons[6].pressed=true})
     await p.waitForFunction(()=>[...document.querySelectorAll('.badge')].every(e=>e.textContent.includes('Dive')))
-    await bench('4K four dives')
+    await bench('4K dive and automatic resurfacing')
     await p.evaluate(()=>{for(const pad of pads){pad.buttons[6].pressed=false;pad.axes[0]=pad.index<2?-1:1}})
     await tap(3,2)
     await p.waitForFunction(()=>document.querySelectorAll('.badge')[2].textContent.includes('Wide'))
