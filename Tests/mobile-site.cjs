@@ -21,10 +21,24 @@ async function run(){
     const cdp=safari?null:await p.context().newCDPSession(p)
     const touches=(type,touchPoints=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
     const scale=()=>p.evaluate(()=>visualViewport.scale)
+    async function doubleTap(x,y){
+      await p.evaluate(()=>{
+        window.tapResults=[]
+        window.onTouchResult=e=>tapResults.push(e.defaultPrevented)
+        window.addEventListener('touchend',onTouchResult)
+      })
+      await p.touchscreen.tap(x,y)
+      await p.waitForTimeout(90)
+      await p.touchscreen.tap(x+3,y+2)
+      return p.evaluate(()=>{
+        window.removeEventListener('touchend',onTouchResult)
+        return tapResults
+      })
+    }
     async function checkZoom(x,y){
       assert.equal(await scale(),1)
       // WebKit exposes pinch events separately from individual touch points.
-      for(const type of ['gesturestart','gesturechange']){
+      for(const type of ['gesturestart','gesturechange','dblclick']){
         assert(await p.evaluate(type=>!document.body.dispatchEvent(
           new Event(type,{bubbles:true,cancelable:true})),type))
       }
@@ -36,7 +50,9 @@ async function run(){
         await p.waitForTimeout(350)
         assert.equal(await scale(),1,'pinch changed the viewport scale')
       }
-      await p.touchscreen.tap(x,y);await p.touchscreen.tap(x,y)
+      // A desktop engine can report a scale of 1 even if neither tap was
+      // canceled. Verify the actual browser default on each touch release.
+      assert.deepEqual(await doubleTap(x,y),[false,true])
       await p.waitForTimeout(350)
       assert.equal(await scale(),1,'double tap changed the viewport scale')
     }
@@ -56,6 +72,7 @@ async function run(){
       await checkZoom(Math.floor(width/2),230)
     }
     if(cdp){
+      await p.touchscreen.tap(620,420)
       await touches('touchStart',[{id:1,x:620,y:420}])
       for(let y=400;y>=130;y-=20)await touches('touchMove',[{id:1,x:620,y}])
       await touches('touchEnd')
@@ -81,8 +98,24 @@ async function run(){
       await p.locator('#go').tap()
       await p.waitForSelector('body[data-state=playing]')
       await checkZoom(432,220)
+      const view=p.locator('#view'),label=await view.textContent(),rect=await view.boundingBox()
+      await view.evaluate(button=>{
+        window.viewClicks=0
+        button.addEventListener('click',()=>window.viewClicks++)
+      })
+      assert.deepEqual(await doubleTap(rect.x+rect.width/2,rect.y+rect.height/2),[false,false])
+      await p.waitForTimeout(200)
+      assert.equal(await p.evaluate(()=>window.viewClicks),2)
+      assert.equal(await view.textContent(),label)
       const box=await p.locator('[data-action="1"]').boundingBox()
       const stick={id:1,x:100,y:350},dash={id:2,x:box.x+box.width/2,y:box.y+box.height/2}
+      await p.evaluate(()=>{
+        window.dashes=0
+        document.querySelector('[data-action="1"]').addEventListener('pointerdown',()=>window.dashes++)
+      })
+      assert.deepEqual(await doubleTap(dash.x,dash.y),[false,true])
+      assert.equal(await p.evaluate(()=>window.dashes),2)
+      await p.waitForSelector('.held',{state:'detached'})
       await touches('touchStart',[stick])
       stick.y-=60
       await touches('touchMove',[stick])

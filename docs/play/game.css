@@ -4,6 +4,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 [hidden],body[data-state=playing] #screen,body[data-state=playing] #tools{display:none!important}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
+a,button:not([data-action]),select,input,label{touch-action:manipulation}
+#pool,#touch button{touch-action:none}
 #pool,#hud,#screen{position:absolute;inset:0;width:100%;height:100%}
 #pool{display:block}
 [data-state=playing] #pool{cursor:crosshair}
