@@ -468,7 +468,7 @@ async function boot(){
   pool.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
   pool.addEventListener('webglcontextrestored',()=>location.reload())
   touch(matchMedia('(pointer: coarse)').matches)
-  ;[model,game]=await Promise.all([Promise.all([get('reef.bin'),get('detail.bin')]).then(args=>arena(pool,...args)),get('match.wasm?v=5').then(loadMatch)])
+  ;[model,game]=await Promise.all([Promise.all([get('reef.bin'),get('detail.bin?v=2')]).then(args=>arena(pool,...args)),get('match.wasm?v=5').then(loadMatch)])
   configure(quality)
   settings=setupSettings(quality,configure)
   change('menu')

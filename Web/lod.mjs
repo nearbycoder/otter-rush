@@ -16,7 +16,10 @@ for(const [name,n,m,scale] of JSON.parse(bytes.toString('utf8',4,at))){
   at+=m*6
   if(!/^(Head|Otter|Paw|Foot|Starball|Atoll|Coast|Tribune|Rail|Glass|Horizon|Canopy)/.test(name))continue
   const xyz=Float32Array.from(pos,(v,i)=>scale[i%3]*v)
-  const [out]=mesh.simplify(indices,xyz,3,Math.floor(m*.32)*3,.007)
+  // Seating decks and LED strips are open surfaces. Unconstrained edge
+  // collapses can erase entire rows behind the crowd.
+  const stadium=/^(Tribune|Rail)/.test(name)
+  const [out]=mesh.simplify(indices,xyz,3,Math.floor(m*.32)*3,.007,stadium?['LockBorder']:[])
   if(out.length>=indices.length*.9)continue
   layout.push([name,out.length])
   buffers.push(Buffer.from(new Uint16Array(out).buffer))

@@ -22,7 +22,7 @@ These are renderer workload and frame delivery measurements. They do not measure
 | 2 | Reuse spray objects and upload active instances only | Repeated solo and four-view kickoff samples. Both retained 60 Hz presentation. |
 | 3 | Build alternate indices for distant meshes | Ran a solo kickoff, dive, breach, dash, overhead view, pause, rotation and simultaneous touch movement and dash. |
 | 4 | Cull and batch seating and rails by team | Measured 152 median four-view draws in the intermediate build. |
-| 5 | Distribute crowd reductions across all sections and cap spray | Loaded the stadium with the full crowd and checked title rendering. Later slider checks exercised both zero and full density. |
+| 5 | Distribute crowd reductions across all sections and cap spray | Loaded the stadium with the full crowd and checked title rendering. A follow-up visual check at zero, half and full density showed glare on exposed risers. The final build uses matte seating and protects the edges of open surfaces. |
 | 6 | Add frame pacing and adaptive resolution with a recovery delay | Tested five simulated refresh rates, 1080p, 1440p and 4K drawing buffers and the shared match tests. |
 | 7 | Integrate the graphics and audio dialog into the match loop | Set a fixed limit through the new menu and ran solo and four-view samples. |
 | 8 | Save custom slider values and add separate audio channels | Reloaded the page, checked all three mix values, canceled defaults, then measured 30.1 FPS at the 30 limit and restored full scale while paused. |

@@ -186,7 +186,7 @@ export async function arena(canvas,bytes,detail) {
       mesh.frustumCulled=false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       high.computeBoundingSphere()
-      levels.push({mesh,high,low:high.userData.low})
+      if(high.userData.low)levels.push({mesh,high,low:high.userData.low})
       sectors.set(name,{mesh,parts:[]})
       world.add(mesh)
     }

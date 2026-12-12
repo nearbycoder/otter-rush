@@ -91,7 +91,11 @@ export async function unpack(bytes,detail){
     geo.setAttribute('position',new T.BufferAttribute(Float32Array.from(pts,(v,i)=>v*scale[i%3]),3))
     geo.setAttribute('normal',new T.BufferAttribute(take(Int8Array,n*3),3,true))
     geo.setAttribute('enamel',new T.BufferAttribute(take(Uint8Array,n*3),3,true))
-    geo.setAttribute('finish',new T.BufferAttribute(take(Uint8Array,n),1))
+    const finishes=take(Uint8Array,n)
+    // Back-facing risers would reflect the bright sky between sparse fans.
+    // Use the existing matte finish on seating only, preserving the LEDs.
+    if(name.startsWith('Tribune'))for(let i=0;i<n;i++)if(!finishes[i])finishes[i]=3
+    geo.setAttribute('finish',new T.BufferAttribute(finishes,1))
     if(n%2)at++
     geo.setIndex(new T.BufferAttribute(take(Uint16Array,m*3),1))
     models[name]=geo
