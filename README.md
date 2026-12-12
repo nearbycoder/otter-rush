@@ -1,6 +1,6 @@
 # Otter Rush
 
-[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.4.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
+[Play in a browser](https://nearbycoder.github.io/otter-rush/play/) · [Desktop downloads](https://github.com/nearbycoder/otter-rush/releases/tag/v0.5.0) · [Watch the trailer](https://nearbycoder.github.io/otter-rush/) · [1440p video](Media/Otter-Rush-Trailer.mp4)
 
 [![Otter Rush cover illustration](docs/images/cover.jpg)](https://nearbycoder.github.io/otter-rush/)
 
@@ -33,11 +33,13 @@ Open **Settings** from the title or pause menu. Press **G** to pause directly in
 - Choose **Auto** to adapt to frame time, or use a fixed 1080p, 1440p or 4K limit. The arena renders up to the display's available pixels. Choose 30, 60 or 120 FPS, or leave presentation uncapped up to your refresh rate. Enable **Performance stats** to check actual FPS and render dimensions.
 - The **Audio** tab controls music, announcer and sound effects. One mix applies to everyone on the same screen.
 
+See the [20-round playtest report](Tests/QualityPass.md) for test methods and renderer workload. Follow-up release tests with four underwater cameras at fixed 4K averaged 37.1 FPS locally over 120 frames and 58.8 FPS on the public game over 240 frames on the test Mac. Start with Auto for split-screen and enable performance stats to check your system.
+
 Press F for fullscreen where supported. Browsers can reserve Escape for leaving fullscreen, so P always pauses.
 
 ## Play offline
 
-The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.4.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
+The [desktop preview](https://github.com/nearbycoder/otter-rush/releases/tag/v0.5.0) packages the WebGL edition and all eight songs in Electron. It shares the C++ match, camera, Blender models and material code with the Unreal project.
 
 - **Mac** — choose Apple silicon or Intel, unzip and open Otter Rush.app.
 - **Windows x64** — extract the full ZIP and run Otter Rush.exe in its folder.
