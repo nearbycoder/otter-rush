@@ -46,9 +46,13 @@ viewer.addEventListener('keydown', event => {
   if (event.key === 'ArrowLeft') displayShot(current - 1);
 });
 let touchX;
-viewer.addEventListener('touchstart', event => { touchX = event.touches[0].clientX; }, {passive:true});
+viewer.addEventListener('touchstart', event => {
+  touchX = event.touches.length === 1 ? event.touches[0].clientX : undefined;
+}, {passive:true});
 viewer.addEventListener('touchend', event => {
+  if (touchX === undefined) return;
   const distance = event.changedTouches[0].clientX - touchX;
+  touchX = undefined;
   if (Math.abs(distance) > 55) displayShot(current - Math.sign(distance));
 });
 const controls = [...document.querySelectorAll('dd')];

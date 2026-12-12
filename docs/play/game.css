@@ -186,6 +186,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #a0dbff33}
 #presets [aria-pressed=true]{border-color:var(--yellow);color:var(--yellow);background:#04315b;box-shadow:inset 0 -3px var(--yellow)}
 #options label{min-height:46px;justify-content:space-between;border-bottom:1px solid #9abaff29}
 #options select{appearance:auto;width:48%;padding:5px 9px;font:inherit;border:1px solid #5a8dca;border-radius:9px;color:white;background:#072457;cursor:pointer}
+@media(pointer:coarse){#options select{font-size:max(16px,1em)}}
 #options output{width:4.4em;text-align:right;color:var(--mint);font-variant-numeric:tabular-nums}
 #options input{cursor:pointer;margin:0;accent-color:var(--mint)}
 #options input[type=range]{margin-left:auto;width:39%;height:36px;background:transparent;touch-action:pan-y}
